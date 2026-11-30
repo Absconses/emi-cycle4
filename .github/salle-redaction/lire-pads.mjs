@@ -62,7 +62,7 @@ const amorce = !ancien.registre;
 const avant = ancien.registre || { boite: {}, conference: {} };
 const registre = { boite: {}, conference: {} }, corr = { boite: {}, conference: {} };
 regler(corr);
-const N1 = (lireConference(conference)[0] || {}).num;
+const lus0 = lireConference(conference), N1 = (lus0.find((n) => !n.statut) || lus0[lus0.length - 1] || {}).num;
 const vide = (t) => !t || !t.trim() || /Bienvenue sur Framapad/i.test(t);
 const maintenant = Date.now();
 const platir = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

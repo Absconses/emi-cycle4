@@ -99,6 +99,7 @@
 .chef #effaces { margin-top: 14px; border-top: 1px solid #d8cfb8; padding-top: 10px; font-size: 15px; }
 .chef #effaces h4 { margin: 0 0 4px; color: #9a2a1a; }
 .chef #effaces p { margin: 0 0 6px; }
+.statut-num { display: inline-block; margin: 6px 0 0; padding: 4px 10px; background: var(--marine); color: #fff; font-size: 14px; font-weight: 700; }
 .chef-btn { margin-left: auto; background: none; border: 1px solid currentColor; color: inherit; font: inherit; font-size: 14px; padding: 4px 10px; cursor: pointer; border-radius: 3px; }
 .chef-code { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px 16px; background: #fffdf7; border-bottom: 2px solid var(--marine); font-size: 15px; }
 .chef-code[hidden] { display: none; }
@@ -138,6 +139,7 @@
       <ul>
         <li><code>NUMÉRO 2 · décembre 2026</code> ouvre un numéro (tu peux en préparer plusieurs).</li>
         <li><code>Bouclage : vendredi 12 décembre</code> donne la date limite.</li>
+        <li><code>Chemin de fer : arrêté</code> (sous la ligne NUMÉRO) fige le numéro : un bandeau le signale et les nouvelles propositions vont au numéro suivant. <code>Chemin de fer : bouclé</code> le range dans les archives : la page affiche le numéro suivant, celui-ci reste dans la liste des numéros. Efface la ligne pour rouvrir.</li>
         <li><code>PAGE 1 · La une</code> ouvre une page.</li>
         <li>Une ligne par article : <code>rubrique · sujet · équipe · 300 mots · état</code>.</li>
         <li>États : commandé, en écriture, à relire, à corriger, validé, maquetté. Sans état, la page met « commandé » tant que le pad est vide, puis « en écriture », ou l'état que les élèves écrivent dans leur pad.</li>
@@ -160,6 +162,7 @@
       <div>
         <h2 id="titre-num">La Gazette de Dupanloup</h2>
         <p class="sous" id="sous-num">Chargement de la conférence de rédaction…</p>
+        <p class="statut-num" id="statut-num" hidden></p>
       </div>
       <div class="compteurs" id="compteurs"></div>
     </div>
@@ -247,7 +250,11 @@
   /* Le formulaire « Lancer un article » : un script Google Apps (dans le compte du rédacteur en chef) range les
    * propositions dans un tableau Google Sheets et les donne à lire. Vide : on reste sur le pad BOITE. */
   const FORMULAIRE = '';
-  let PROPS = null;   // propositions du formulaire : [{ id, date, rubrique, sujet, equipe, pad }]
+  let PROPS = null;
+  // le numéro qui reçoit les propositions : le premier dont le chemin de fer n'est ni arrêté ni bouclé
+  const numProps = (numeros) => numeros.find((n) => !n.statut) || null;
+  // tant qu'aucun numéro n'est ouvert, les propositions restent visibles sous le dernier numéro
+  const numListe = (numeros) => numProps(numeros) || numeros[numeros.length - 1] || null;   // propositions du formulaire : [{ id, date, rubrique, sujet, equipe, pad }]
   /* Framapad n'accepte que 10 exports par 1 min 30 et par adresse IP, et laisse les suivants sans réponse.
    * Au CDI, tous les postes sortent par la même adresse : les élèves lisent donc une copie des pads,
    * refaite toutes les 5 à 10 minutes par GitHub (.github/workflows/salle-redaction.yml).
@@ -300,6 +307,8 @@
         num = { num: m[1], label: (m[2] || '').trim(), bouclage: '', pages: [] }; numeros.push(num); page = null; continue;
       }
       if (!num) continue;
+      // « Chemin de fer : arrêté » fige les pages ; « Chemin de fer : bouclé » range le numéro dans les archives
+      if ((m = plat(l).match(/^(?:chemin de fer\s*:?\s*)?(arrete|boucle)\.?$/))) { num.statut = m[1]; continue; }
       if ((m = l.match(/^bouclage\s*:\s*(.*)$/i))) { num.bouclage = m[1].trim(); continue; }
       if ((m = l.match(/^PAGE\s*(\d+)\b\s*(?:[·|:\-–]\s*)?(.*)$/i))) {
         page = { n: +m[1], nom: (m[2] || '').trim(), articles: [] }; num.pages.push(page); continue;
@@ -341,7 +350,7 @@
    * Les propositions vont au premier numéro de la conférence. Leur pad porte le nom qu'aurait le même sujet
    * dans une page de ce numéro : quand le rédacteur en chef y recopie la ligne, l'équipe garde son pad. */
   function ajouterPropositions(numeros, txt) {
-    const num = numeros[0]; if (!num) return;
+    const num = numListe(numeros); if (!num) return;
     const vus = new Set(num.pages.flatMap((p) => p.articles.map((a) => a.pad)));
     num.propositions = { n: 0, nom: 'Articles proposés', articles: [] };
     if (FORMULAIRE && PROPS) {
@@ -450,7 +459,7 @@
       copieDu = new Date(copie.lu);
       for (const [nom, txt] of Object.entries(copie.pads || {})) pads[nom] = lirePad(txt);
     }
-    if (!courant || !numeros.find((n) => n.num === courant)) courant = (numeros[0] || {}).num || null;
+    if (!courant || !numeros.find((n) => n.num === courant)) courant = (numeros.find((n) => n.statut !== 'boucle') || numeros[numeros.length - 1] || {}).num || null;
     // le rédacteur en chef relit en direct l'article qu'il a ouvert
     const t = CHEF && trouverArticle();
     if (t) { try { pads[t.a.pad] = lirePad(await lireTexte(t.a.pad)); } catch (e) { /* on garde la copie */ } }
@@ -476,7 +485,7 @@
     for (const id of ['etapes-pad', 'pad-boite', 'ligne-ouvrir']) $(id).style.display = 'none';
     $('form-prop').onsubmit = async (ev) => {
       ev.preventDefault();
-      const num = numeros[0]; if (!num) { $('prop-msg').textContent = 'Aucun numéro en préparation pour l’instant.'; return; }
+      const num = numProps(numeros); if (!num) { $('prop-msg').textContent = 'Le chemin de fer est arrêté : les propositions rouvriront avec le prochain numéro.'; return; }
       const a = { sujet: $('prop-sujet').value.trim(), id: '' }; nommerPad(num.num, a);
       const envoi = { sujet: a.sujet, equipe: $('prop-equipe').value.trim(), rubrique: $('prop-rubrique').value.trim(), pad: a.pad, piege: $('prop-piege').value };
       $('prop-envoyer').disabled = true; $('prop-msg').textContent = 'J’envoie ta proposition…';
@@ -504,7 +513,7 @@
 
     const sel = $('choix-num');
     sel.hidden = numeros.length < 2;
-    sel.innerHTML = numeros.map((n) => `<option value="${esc(n.num)}"${n.num === courant ? ' selected' : ''}>N° ${esc(n.num)}</option>`).join('');
+    sel.innerHTML = numeros.map((n) => `<option value="${esc(n.num)}"${n.num === courant ? ' selected' : ''}>N° ${esc(n.num)}${n.statut === 'boucle' ? ' (bouclé)' : n.statut === 'arrete' ? ' (arrêté)' : ''}</option>`).join('');
 
     const num = numeros.find((n) => n.num === courant);
     $('legende').innerHTML = ETATS.map((e) => `<span class="e-${e.k}"><i class="pt-etat"></i>${e.nom}</span>`).join('');
@@ -514,6 +523,10 @@
 
     $('titre-num').textContent = `La Gazette de Dupanloup · n° ${num.num}`;
     $('sous-num').textContent = [num.label, num.bouclage && 'Bouclage : ' + num.bouclage].filter(Boolean).join(' · ');
+    $('statut-num').hidden = !num.statut;
+    $('statut-num').textContent = num.statut === 'boucle' ? 'Numéro bouclé : il est dans les archives. Les textes restent lisibles ici.'
+      : num.statut === 'arrete' ? 'Chemin de fer arrêté : les pages ne bougent plus. Finissez vos articles !' : '';
+    $('lancer').style.display = numProps(numeros) ? '' : 'none';
     const tous = num.pages.flatMap((p) => p.articles);
     const ecrits = tous.reduce((n, a) => n + ((pads[a.pad] || {}).mots || 0), 0);
     const prevus = tous.reduce((n, a) => n + a.cible, 0);
@@ -532,7 +545,7 @@
       else { planches.push([ps[i], ps[i + 1]]); i += 2; }
     }
     $('cdf').innerHTML = planches.map((pl) => `<div class="planche">${pl.map(pageHTML).join('')}</div>`).join('');
-    const props = num === numeros[0] && num.propositions ? num.propositions.articles : null;
+    const props = num === numListe(numeros) && num.propositions ? num.propositions.articles : null;
     $('propositions').hidden = !props;
     if (props) {
       $('sous-prop').textContent = props.length ? `${props.length} article${props.length > 1 ? 's' : ''} en attente d'une page. Clique sur un article pour ouvrir son pad.` : 'Aucune proposition pour l’instant. Une idée d’article ? Clique sur « Lancer un article ».';
@@ -620,7 +633,7 @@
   };
   // l'élève vient d'écrire sa ligne : on relit la boîte une fois, en direct, et on ouvre le pad de son article
   $('ouvrir-mien').onclick = async () => {
-    const num = numeros[0]; if (!num) return;
+    const num = numProps(numeros); if (!num) { $('boite-msg').textContent = 'Le chemin de fer est arrêté : les propositions rouvriront avec le prochain numéro.'; return; }
     const avant = new Set((num.propositions ? num.propositions.articles : []).map((a) => a.pad));
     $('boite-msg').textContent = 'Je cherche ta ligne…';
     try { boite = await lireTexte(BOITE); boiteDirecte = Date.now(); }
