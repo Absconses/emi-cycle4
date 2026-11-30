@@ -15,8 +15,8 @@ const debut = page.indexOf('const INSTANCE'), fin = page.indexOf('/* ---- Lire u
 if (debut < 0 || fin < 0) throw new Error('redaction.html : repères introuvables');
 const ctx = { location: { search: '' }, URLSearchParams, document: {} };
 vm.createContext(ctx);
-vm.runInContext(page.slice(debut, fin) + '\nthis.lire = { INSTANCE, CONFERENCE, BOITE, lireConference, ajouterPropositions, articleBoite, regler: (c) => { CORR = c; } };', ctx);
-const { INSTANCE, CONFERENCE, BOITE, lireConference, ajouterPropositions, articleBoite, regler } = ctx.lire;
+vm.runInContext(page.slice(debut, fin) + '\nthis.lire = { INSTANCE, CONFERENCE, BOITE, lireConference, ajouterPropositions, articleBoite, FORMULAIRE, regler: (c) => { CORR = c; }, propositions: (p) => { PROPS = p; } };', ctx);
+const { INSTANCE, CONFERENCE, BOITE, lireConference, ajouterPropositions, articleBoite, FORMULAIRE, regler, propositions } = ctx.lire;
 import { lignees } from './lignees.mjs';
 
 const PAUSE = +process.env.PAUSE_MS || 9500;   // 10 exports au plus par fenêtre de 90 s
@@ -67,7 +67,15 @@ const vide = (t) => !t || !t.trim() || /Bienvenue sur Framapad/i.test(t);
 const maintenant = Date.now();
 const platir = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-if (bt.lignes && N1) for (const L of bt.lignes) {
+// les propositions du formulaire (tableau Google) : leur pad est fixé à l'envoi
+let formulaire = ancien.formulaire || null;
+if (FORMULAIRE) {
+  try { const rep = await fetch(FORMULAIRE, { signal: AbortSignal.timeout(30000) }); const j = await rep.json(); if (Array.isArray(j.propositions)) formulaire = j.propositions; }
+  catch (e) { console.warn('formulaire : ' + e.message); }
+  propositions(formulaire || []);
+  for (const r of formulaire || []) if (r.pad) registre.boite['f:' + r.id] = { pad: r.pad, texte: `${r.sujet} ${r.equipe || ''}`.trim(), vu: maintenant };
+}
+if (!FORMULAIRE && bt.lignes && N1) for (const L of bt.lignes) {
   const a = articleBoite(N1, L.texte); if (!a) continue;
   let garde = avant.boite[L.id] && avant.boite[L.id].pad;
   if (!garde) {
@@ -83,7 +91,7 @@ if (bt.lignes && N1) for (const L of bt.lignes) {
   registre.boite[L.id] = { pad: garde, texte: L.texte.trim(), vu: maintenant };
   if (garde !== a.pad) corr.boite[L.texte.trim()] = garde;
 }
-if (!bt.lignes) { registre.boite = avant.boite; Object.assign(corr.boite, (ancien.corr || {}).boite); }
+if (!FORMULAIRE && !bt.lignes) { registre.boite = avant.boite; Object.assign(corr.boite, (ancien.corr || {}).boite); }
 else for (const [id, r] of Object.entries(avant.boite)) if (!registre.boite[id] && maintenant - r.vu < 15 * 864e5) registre.boite[id] = r;
 
 if (conf.lignes) {
@@ -137,7 +145,7 @@ for (const r of candidats) {
   if (texte == null) { if (relus >= 3) continue; relus++; try { texte = await exporter(r.pad); } catch (e) { continue; } }
   if (!vide(texte)) effaces.push({ pad: r.pad, ligne: r.texte, source: r.source, depuis: r.vu, texte });
 }
-fs.writeFileSync(process.argv[3] || 'cache.json', JSON.stringify({ lu: new Date().toISOString(), conference, boite, corr, registre, pads, effaces }));
+fs.writeFileSync(process.argv[3] || 'cache.json', JSON.stringify({ lu: new Date().toISOString(), conference, boite, formulaire, corr, registre, pads, effaces }));
 // l'historique complet de la boîte et de la conférence, pour la sauvegarde du jour
 if (process.env.HISTOIRES) { fs.mkdirSync(process.env.HISTOIRES, { recursive: true }); for (const [n, h] of [['boite', bt.brut], ['conference', conf.brut]]) if (h) fs.writeFileSync(`${process.env.HISTOIRES}/${n}.etherpad.json`, h); }
 console.log(`conférence + ${noms.length} pads lus, ${Object.keys(corr.boite).length + Object.keys(corr.conference).length} lignes retouchées suivies`);

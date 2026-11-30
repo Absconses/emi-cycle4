@@ -37,6 +37,11 @@
 .boite { border: 2px solid var(--vert); background: #fffdf7; padding: 14px; margin: 0 0 22px; }
 .boite ol { margin: 0 0 10px; padding-left: 20px; font-size: 15px; }
 .boite .pad { height: 300px; min-height: 0; }
+.form-prop p { margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.form-prop label { min-width: 9em; font-weight: 700; }
+.form-prop input { font: inherit; padding: 6px 8px; flex: 1 1 16em; max-width: 30em; border: 1px solid #aaa; }
+.form-prop .piege { position: absolute; left: -9999px; }
+#prop-msg { font-size: 14px; }
 .propositions { margin-top: 30px; border-top: 3px solid var(--or); padding-top: 14px; }
 .sous-prop { font-size: 15px; margin: 0 0 12px; color: var(--encre-2); }
 .blocs-prop { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
@@ -166,13 +171,21 @@
     </div>
     <div class="boite" id="boite" hidden>
       <h3>La boîte à sujets</h3>
-      <ol>
+      <ol id="etapes-pad">
         <li>Écris <strong>une ligne</strong> tout en bas du pad&nbsp;: <code>ton sujet · vos prénoms</code>. Par exemple <code>Le nouveau baby-foot du foyer · Inès, Tom</code>.</li>
         <li>Clique sur <strong>« Ouvrir mon pad »</strong>&nbsp;: ton article a son pad, où ton équipe l'écrit.</li>
         <li>Le rédacteur en chef le place ensuite dans une page du journal. Tu gardes ton pad.</li>
       </ol>
+      <p id="etapes-form" hidden style="font-size:15px;margin:0 0 10px">Remplis la fiche : ton article reçoit son pad, où ton équipe l'écrit. Le rédacteur en chef le place ensuite dans une page du journal, et tu gardes ton pad.</p>
       <iframe class="pad" id="pad-boite" title="Le pad de la boîte à sujets"></iframe>
-      <p style="margin:10px 0 0"><button class="btn" id="ouvrir-mien" type="button">J'ai écrit ma ligne : ouvrir mon pad</button> <span id="boite-msg" role="status" style="font-size:14px"></span></p>
+      <p style="margin:10px 0 0" id="ligne-ouvrir"><button class="btn" id="ouvrir-mien" type="button">J'ai écrit ma ligne : ouvrir mon pad</button> <span id="boite-msg" role="status" style="font-size:14px"></span></p>
+      <form id="form-prop" class="form-prop" hidden autocomplete="off">
+        <p><label for="prop-sujet">Ton sujet</label><input id="prop-sujet" maxlength="120" required placeholder="Le nouveau baby-foot du foyer"></p>
+        <p><label for="prop-equipe">Vos prénoms</label><input id="prop-equipe" maxlength="120" required placeholder="Inès, Tom"></p>
+        <p><label for="prop-rubrique">Rubrique <small>(si tu sais)</small></label><input id="prop-rubrique" maxlength="40" placeholder="Vie du collège"></p>
+        <p class="piege" aria-hidden="true"><label>Ne pas remplir <input id="prop-piege" tabindex="-1"></label></p>
+        <p><button class="btn" type="submit" id="prop-envoyer">Proposer et ouvrir mon pad</button> <span id="prop-msg" role="status"></span></p>
+      </form>
     </div>
     <p class="legende-etats" id="legende"></p>
     <div class="cdf" id="cdf"></div>
@@ -230,7 +243,11 @@
   /* ---- Réglages : l'instance Framapad et le lien en lecture seule de la conférence de rédaction ---- */
   const INSTANCE = 'https://annuel.framapad.org';
   const CONFERENCE = 'r.b075a65d87848eb7f246bdc92c9b5256';   // lien « lecture seule » (r.…) du pad de conférence
-  const BOITE = 'gazette-dupanloup-boite-a-sujets-50530b64';  // pad ouvert aux élèves : leurs propositions d'articles
+  const BOITE = 'gazette-dupanloup-boite-a-sujets-50530b64';  // ancien pad des propositions (avant le formulaire)
+  /* Le formulaire « Lancer un article » : un script Google Apps (dans le compte du rédacteur en chef) range les
+   * propositions dans un tableau Google Sheets et les donne à lire. Vide : on reste sur le pad BOITE. */
+  const FORMULAIRE = '';
+  let PROPS = null;   // propositions du formulaire : [{ id, date, rubrique, sujet, equipe, pad }]
   /* Framapad n'accepte que 10 exports par 1 min 30 et par adresse IP, et laisse les suivants sans réponse.
    * Au CDI, tous les postes sortent par la même adresse : les élèves lisent donc une copie des pads,
    * refaite toutes les 5 à 10 minutes par GitHub (.github/workflows/salle-redaction.yml).
@@ -327,6 +344,15 @@
     const num = numeros[0]; if (!num) return;
     const vus = new Set(num.pages.flatMap((p) => p.articles.map((a) => a.pad)));
     num.propositions = { n: 0, nom: 'Articles proposés', articles: [] };
+    if (FORMULAIRE && PROPS) {
+      // le pad d'une proposition est fixé une fois pour toutes quand elle est envoyée
+      for (const r of PROPS) {
+        if (!r.pad || vus.has(r.pad)) continue;
+        vus.add(r.pad);
+        num.propositions.articles.push({ rubrique: r.rubrique || '', sujet: r.sujet, equipe: r.equipe || '', cible: 0, etat: null, id: '', ligne: r.id, pad: r.pad, cle: r.pad });
+      }
+      return;
+    }
     for (const brut of (txt || '').split(/\r?\n/)) {
       const a = articleBoite(num.num, brut);
       if (!a || vus.has(a.pad)) continue;
@@ -409,6 +435,11 @@
     // le rédacteur en chef relit la boîte à sujets en direct une fois sur deux (Framapad : 10 lectures par 1 min 30)
     if (CHEF && tour++ % 2 === 0) { try { boite = await lireTexte(BOITE); } catch (e) { /* on garde la copie */ } }
     if (CHEF && copie) afficherEffaces(copie.effaces || []);
+    if (FORMULAIRE) {
+      let rows = copie && copie.formulaire;
+      if (CHEF) { try { rows = (await lireFormulaire()) || rows; } catch (e) { /* on garde la copie */ } }
+      if (rows) PROPS = fusionner(rows);
+    }
     if (copie && copie.corr) CORR = { boite: copie.corr.boite || {}, conference: copie.corr.conference || {} };
     if (conference == null) {
       erreur = 'La conférence de rédaction ne répond pas pour l’instant. La page réessaie toute seule.';
@@ -431,6 +462,37 @@
     $('effaces').hidden = !liste.length;
     const jour = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
     $('liste-effaces').innerHTML = liste.map((e) => { const d = lirePad(e.texte); return `<li><strong>${esc(e.ligne)}</strong> (${esc(e.source)}, ${d.mots} mots, effacée vers le ${jour(e.depuis)}) · <a href="#n${esc(courant || '1')}/${esc(e.pad)}">ouvrir ici</a> · <a href="${INSTANCE}/p/${esc(e.pad)}" target="_blank" rel="noopener">le pad ↗</a></li>`; }).join('');
+  }
+
+  /* ---- Le formulaire de propositions ---- */
+  const miennes = [];   // envoyées depuis cette page, en attendant la prochaine copie
+  const fusionner = (rows) => { const v = new Set(rows.map((r) => r.pad)); return [...rows, ...miennes.filter((r) => !v.has(r.pad))]; };
+  async function lireFormulaire() {
+    const rep = await fetch(FORMULAIRE, { signal: AbortSignal.timeout(ATTENTE) });
+    const j = await rep.json(); return j.propositions;
+  }
+  if (FORMULAIRE) {
+    $('form-prop').hidden = false; $('etapes-form').hidden = false;
+    for (const id of ['etapes-pad', 'pad-boite', 'ligne-ouvrir']) $(id).style.display = 'none';
+    $('form-prop').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const num = numeros[0]; if (!num) { $('prop-msg').textContent = 'Aucun numéro en préparation pour l’instant.'; return; }
+      const a = { sujet: $('prop-sujet').value.trim(), id: '' }; nommerPad(num.num, a);
+      const envoi = { sujet: a.sujet, equipe: $('prop-equipe').value.trim(), rubrique: $('prop-rubrique').value.trim(), pad: a.pad, piege: $('prop-piege').value };
+      $('prop-envoyer').disabled = true; $('prop-msg').textContent = 'J’envoie ta proposition…';
+      try {
+        const rep = await fetch(FORMULAIRE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(envoi), signal: AbortSignal.timeout(20000) });
+        const j = await rep.json();
+        if (!j.ok) throw new Error(j.erreur || 'refus');
+        miennes.push({ id: j.id, rubrique: envoi.rubrique, sujet: envoi.sujet, equipe: envoi.equipe, pad: j.pad || a.pad });
+        PROPS = fusionner(PROPS || []);
+        $('form-prop').reset(); $('prop-msg').textContent = '';
+        $('boite').hidden = true; $('lancer').setAttribute('aria-expanded', 'false');
+        ajouterPropositions(numeros, boite); courant = num.num; location.hash = `n${num.num}/${j.pad || a.pad}`; rendre();
+      } catch (e) {
+        $('prop-msg').textContent = /prénoms|pleine/.test(e.message) ? e.message : 'L’envoi n’a pas marché. Réessaie dans un instant.';
+      } finally { $('prop-envoyer').disabled = false; }
+    };
   }
 
   /* ---- Affichage ---- */
@@ -553,6 +615,7 @@
   $('lancer').onclick = () => {
     const ouvert = $('boite').hidden;
     $('boite').hidden = !ouvert; $('lancer').setAttribute('aria-expanded', String(ouvert));
+    if (FORMULAIRE) { if (ouvert) $('prop-sujet').focus(); return; }
     if (ouvert && !$('pad-boite').src) { const nom = lirePrenom(); $('pad-boite').src = `${INSTANCE}/p/${BOITE}?lang=fr&showLineNumbers=false${nom ? '&userName=' + encodeURIComponent(nom) : ''}`; }
   };
   // l'élève vient d'écrire sa ligne : on relit la boîte une fois, en direct, et on ouvre le pad de son article
