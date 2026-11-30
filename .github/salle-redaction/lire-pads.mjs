@@ -41,8 +41,8 @@ async function exporterHistoire(nom) {
   try {
     const rep = await fetch(`${INSTANCE}/p/${encodeURIComponent(nom)}/export/etherpad`, { signal: AbortSignal.timeout(60000) });
     if (!rep.ok) throw new Error(`${nom} : ${rep.status}`);
-    const r = lignees(await rep.json());
-    return r;
+    const brut = await rep.text();
+    return { ...lignees(JSON.parse(brut)), brut };
   } catch (e) {
     console.warn('historique ' + nom + ' : ' + e.message);
     return { texte: await exporter(nom), lignes: null };
@@ -107,9 +107,10 @@ if (conf.lignes) {
         if (mieux) garde = mieux.pad;
       }
     }
-    registre.conference[L.id] = { pad: garde };
+    registre.conference[L.id] = { pad: garde, texte: l, vu: maintenant };
     if (garde !== a.pad) corr.conference[l] = garde;
   }
+  for (const [id, r] of Object.entries(avant.conference)) if (!registre.conference[id] && r.vu && maintenant - r.vu < 15 * 864e5) registre.conference[id] = r;
 } else { registre.conference = avant.conference; Object.assign(corr.conference, (ancien.corr || {}).conference); }
 
 const numeros = lireConference(conference);
@@ -120,5 +121,23 @@ for (const nom of noms) {
   try { pads[nom] = await exporter(nom); }
   catch (e) { console.warn(e.message); if (nom in (ancien.pads || {})) pads[nom] = ancien.pads[nom]; }
 }
-fs.writeFileSync(process.argv[3] || 'cache.json', JSON.stringify({ lu: new Date().toISOString(), conference, boite, corr, registre, pads }));
+/* Lignes effacées dont le pad a du texte : le rédacteur en chef les voit dans sa vue, pour ne rien perdre.
+ * anciens.json : les textes perdus avant ce suivi (jusqu'à la date indiquée). 3 pads relus au plus par passage. */
+const effaces = [], dejaLus = new Map((ancien.effaces || []).map((e) => [e.pad, e]));
+const visibles = new Set(noms);
+let anciens = []; try { anciens = JSON.parse(fs.readFileSync(new URL('./anciens.json', import.meta.url), 'utf8')); } catch (e) { /* aucun */ }
+const candidats = [
+  ...['boite', 'conference'].flatMap((src) => Object.values(registre[src]).filter((r) => r.vu && r.vu < maintenant).map((r) => ({ ...r, source: src === 'boite' ? 'boîte à sujets' : 'conférence' }))),
+  ...anciens.filter((a) => maintenant < Date.parse(a.jusque)).map((a) => ({ pad: a.pad, texte: a.ligne, vu: Date.parse(a.depuis), source: 'boîte à sujets' })),
+];
+let relus = 0;
+for (const r of candidats) {
+  if (visibles.has(r.pad) || effaces.some((e) => e.pad === r.pad)) continue;
+  let texte = (dejaLus.get(r.pad) || {}).texte;
+  if (texte == null) { if (relus >= 3) continue; relus++; try { texte = await exporter(r.pad); } catch (e) { continue; } }
+  if (!vide(texte)) effaces.push({ pad: r.pad, ligne: r.texte, source: r.source, depuis: r.vu, texte });
+}
+fs.writeFileSync(process.argv[3] || 'cache.json', JSON.stringify({ lu: new Date().toISOString(), conference, boite, corr, registre, pads, effaces }));
+// l'historique complet de la boîte et de la conférence, pour la sauvegarde du jour
+if (process.env.HISTOIRES) { fs.mkdirSync(process.env.HISTOIRES, { recursive: true }); for (const [n, h] of [['boite', bt.brut], ['conference', conf.brut]]) if (h) fs.writeFileSync(`${process.env.HISTOIRES}/${n}.etherpad.json`, h); }
 console.log(`conférence + ${noms.length} pads lus, ${Object.keys(corr.boite).length + Object.keys(corr.conference).length} lignes retouchées suivies`);

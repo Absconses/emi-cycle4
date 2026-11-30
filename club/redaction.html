@@ -91,6 +91,14 @@
 .chef { border: 2px solid var(--marine); background: #fffdf7; padding: 14px; margin: 0 0 24px; }
 .chef .pad { height: 520px; min-height: 0; }
 .chef details { margin-top: 10px; font-size: 15px; }
+.chef #effaces { margin-top: 14px; border-top: 1px solid #d8cfb8; padding-top: 10px; font-size: 15px; }
+.chef #effaces h4 { margin: 0 0 4px; color: #9a2a1a; }
+.chef #effaces p { margin: 0 0 6px; }
+.chef-btn { margin-left: auto; background: none; border: 1px solid currentColor; color: inherit; font: inherit; font-size: 14px; padding: 4px 10px; cursor: pointer; border-radius: 3px; }
+.chef-code { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px 16px; background: #fffdf7; border-bottom: 2px solid var(--marine); font-size: 15px; }
+.chef-code[hidden] { display: none; }
+.chef-code input { font: inherit; padding: 4px 8px; width: 9em; }
+#code-msg { color: #9a2a1a; }
 .chef summary { cursor: pointer; font-weight: 700; color: var(--marine); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media print {
@@ -106,12 +114,19 @@
   <div class="barre-titre"><span class="pastille">✎</span><h1>La salle de rédaction</h1></div>
   <label class="sr" for="choix-num">Numéro</label>
   <select id="choix-num" hidden></select>
+  <button class="chef-btn" id="chef-btn" type="button" aria-expanded="false" aria-controls="chef-code">Rédacteur en chef</button>
 </header>
+<form class="chef-code" id="chef-code" hidden autocomplete="off">
+  <label for="code-chef">Code du rédacteur en chef :</label>
+  <input id="code-chef" type="password" inputmode="numeric" maxlength="20" required>
+  <button class="btn" type="submit">Entrer</button>
+  <span id="code-msg" role="status"></span>
+</form>
 
 <main class="redac">
   <section class="chef" id="chef" hidden aria-labelledby="chef-titre">
     <h3 id="chef-titre">Rédacteur en chef · la conférence de rédaction</h3>
-    <p style="margin:0 0 10px;font-size:15px">Ce que tu écris dans ce pad apparaît dans le chemin de fer en dessous, en direct (une trentaine de secondes). Les textes des élèves y arrivent toutes les 5 à 10 minutes, sauf l'article que tu ouvres, relu en direct. <strong>Garde ce lien pour toi</strong> : les élèves utilisent l'adresse de la page sans « chef ».</p>
+    <p style="margin:0 0 10px;font-size:15px">Ce que tu écris dans ce pad apparaît dans le chemin de fer en dessous, en direct (une trentaine de secondes). Les textes des élèves y arrivent toutes les 5 à 10 minutes, sauf l'article que tu ouvres, relu en direct. <strong>Garde ton code pour toi</strong>, et sur un poste partagé clique sur « Quitter le mode chef » en partant (fermer l'onglet suffit aussi).</p>
     <iframe class="pad" id="pad-chef" title="Le pad de la conférence de rédaction"></iframe>
     <details>
       <summary>Comment écrire la conférence</summary>
@@ -121,11 +136,16 @@
         <li><code>PAGE 1 · La une</code> ouvre une page.</li>
         <li>Une ligne par article : <code>rubrique · sujet · équipe · 300 mots · état</code>.</li>
         <li>États : commandé, en écriture, à relire, à corriger, validé, maquetté. Sans état, la page met « commandé » tant que le pad est vide, puis « en écriture », ou l'état que les élèves écrivent dans leur pad.</li>
-        <li>Ne change plus le sujet d'un article commencé : son pad en dépend. Pour le renommer quand même, ajoute à la fin <code>· #ancien sujet</code>.</li>
-        <li>Les élèves proposent leurs articles dans la <strong>boîte à sujets</strong> (bouton « Lancer un article ») : ils apparaissent sous le chemin de fer, dans « Articles proposés ». Pour en placer un, recopie sa ligne dans une page <strong>avec le même sujet</strong> : l'équipe garde son pad. Les propositions vont au premier numéro de ta conférence.</li>
+        <li>Tu peux corriger ou raccourcir la ligne d'un article commencé : il garde son pad (la page suit chaque ligne dans l'historique du pad, la nouvelle version apparaît en quelques minutes).</li>
+        <li>Les élèves proposent leurs articles dans la <strong>boîte à sujets</strong> (bouton « Lancer un article ») : ils apparaissent sous le chemin de fer, dans « Articles proposés ». Pour en placer un, recopie sa ligne dans une page, même avec un sujet raccourci, puis efface-la de la boîte : l'équipe garde son pad. Les propositions vont au premier numéro de ta conférence.</li>
         <li>Toute autre ligne devient un article. Pour une consigne ou un rappel (« rajouter des photos »), commence la ligne par <code>#</code> : c'est une note pour toi, la page ne l'affiche pas.</li>
       </ul>
-    </details>
+ </details>
+    <div id="effaces" hidden>
+      <h4>Lignes effacées : textes à sauver</h4>
+      <p>Ces articles ont perdu leur ligne (dans la boîte ou la conférence), mais leur pad contient du texte. Remets la ligne, ou fais recopier le texte. Une ligne reste ici 15 jours.</p>
+      <ul id="liste-effaces"></ul>
+    </div>
   </section>
 
   <div id="message" class="info" hidden></div>
@@ -240,7 +260,17 @@
    * le pad qu'elle avait avant. CORR : { boite: {ligne: pad}, conference: {ligne: pad} } */
   let CORR = { boite: {}, conference: {} };
   const params = new URLSearchParams(location.search);
-  const CHEF = params.get('chef');
+  /* Le mode rédacteur en chef : le nom du pad de la conférence est chiffré avec le code (PBKDF2 + AES-GCM),
+   * il n'apparaît pas en clair dans la page. Une fois le code entré, il reste ouvert jusqu'à la fermeture de l'onglet. */
+  const COFFRE = {"sel":"SotqIWEDNL/bZUQPUldYDw==","iv":"UljQvVtQBZqhPtmm","ct":"CPAnRqpSaoxn510xFtr29T3A6S0WjrbW7CQfU+fK4LMK0bKUts9Mx8yAIeTqOu5fkbYOpfHffA=="};
+  const lireChef = () => { try { return sessionStorage.getItem('club-redaction-chef'); } catch (e) { return null; } };
+  const CHEF = params.get('chef') || lireChef();
+  async function ouvrirCoffre(code) {
+    const b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+    const cle0 = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+    const cle = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b(COFFRE.sel), iterations: 600000, hash: 'SHA-256' }, cle0, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b(COFFRE.iv) }, cle, b(COFFRE.ct)));
+  }
 
   /* ---- Lire la conférence de rédaction ---- */
   function lireConference(txt) {
@@ -378,6 +408,7 @@
     if (copie && copie.boite != null && new Date(copie.lu) > boiteDirecte) boite = copie.boite;
     // le rédacteur en chef relit la boîte à sujets en direct une fois sur deux (Framapad : 10 lectures par 1 min 30)
     if (CHEF && tour++ % 2 === 0) { try { boite = await lireTexte(BOITE); } catch (e) { /* on garde la copie */ } }
+    if (CHEF && copie) afficherEffaces(copie.effaces || []);
     if (copie && copie.corr) CORR = { boite: copie.corr.boite || {}, conference: copie.corr.conference || {} };
     if (conference == null) {
       erreur = 'La conférence de rédaction ne répond pas pour l’instant. La page réessaie toute seule.';
@@ -394,6 +425,12 @@
     if (t) { try { pads[t.a.pad] = lirePad(await lireTexte(t.a.pad)); } catch (e) { /* on garde la copie */ } }
     derniereMaj = new Date();
     rendre();
+  }
+
+  function afficherEffaces(liste) {
+    $('effaces').hidden = !liste.length;
+    const jour = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    $('liste-effaces').innerHTML = liste.map((e) => { const d = lirePad(e.texte); return `<li><strong>${esc(e.ligne)}</strong> (${esc(e.source)}, ${d.mots} mots, effacée vers le ${jour(e.depuis)}) · <a href="#n${esc(courant || '1')}/${esc(e.pad)}">ouvrir ici</a> · <a href="${INSTANCE}/p/${esc(e.pad)}" target="_blank" rel="noopener">le pad ↗</a></li>`; }).join('');
   }
 
   /* ---- Affichage ---- */
@@ -564,6 +601,20 @@
     setTimeout(() => URL.revokeObjectURL(lien.href), 2000);
   };
 
+  if (CHEF) { $('chef-btn').textContent = 'Quitter le mode chef'; }
+  $('chef-btn').onclick = () => {
+    if (CHEF) { try { sessionStorage.removeItem('club-redaction-chef'); } catch (e) {} location.href = location.pathname; return; }
+    const f = $('chef-code'); f.hidden = !f.hidden; $('chef-btn').setAttribute('aria-expanded', String(!f.hidden));
+    if (!f.hidden) $('code-chef').focus();
+  };
+  $('chef-code').onsubmit = async (ev) => {
+    ev.preventDefault(); $('code-msg').textContent = 'Je vérifie…';
+    try {
+      const nom = await ouvrirCoffre($('code-chef').value.trim());
+      try { sessionStorage.setItem('club-redaction-chef', nom); location.href = location.pathname + location.hash; }
+      catch (e) { location.href = location.pathname + '?chef=' + encodeURIComponent(nom) + location.hash; }
+    } catch (e) { $('code-msg').textContent = 'Code incorrect.'; $('code-chef').value = ''; }
+  };
   if (CHEF) { $('chef').hidden = false; $('pad-chef').src = `${INSTANCE}/p/${encodeURIComponent(CHEF)}?lang=fr&showLineNumbers=false&userName=${encodeURIComponent('Rédacteur en chef')}`; }
   const m0 = location.hash.match(/^#n(\d+)/); if (m0) courant = m0[1];
   charger();

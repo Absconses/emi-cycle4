@@ -49,9 +49,21 @@ jobs:
               && git -c user.name='salle-redaction' -c user.email='actions@github.com' commit -qm 'Copie de la salle de rédaction' \
               && git push -qf "$DEPOT" salle-redaction )
           }
+          # une sauvegarde par jour, sur une branche qui garde son historique (salle-redaction-archives)
+          archiver() {
+            rm -rf /tmp/arch
+            git clone -q --depth=1 --branch salle-redaction-archives "$DEPOT" /tmp/arch 2>/dev/null \
+              || { mkdir -p /tmp/arch && git -C /tmp/arch init -q -b salle-redaction-archives && git -C /tmp/arch remote add origin "$DEPOT"; }
+            node .github/salle-redaction/archiver.mjs /tmp/cache.json /tmp/histoires /tmp/arch && ( cd /tmp/arch && git add -A \
+              && { git diff --cached --quiet || git -c user.name='salle-redaction' -c user.email='actions@github.com' commit -qm "Sauvegarde du $(TZ=Europe/Paris date +%F)"; } \
+              && git push -q origin salle-redaction-archives )
+          }
+          sauve=''
           fin=$((SECONDS + 20400))
           while [ $SECONDS -lt $fin ]; do
-            node .github/salle-redaction/lire-pads.mjs club/redaction.html /tmp/cache.json && publier || echo "lecture ratée, on réessaie"
+            HISTOIRES=/tmp/histoires node .github/salle-redaction/lire-pads.mjs club/redaction.html /tmp/cache.json && publier || echo "lecture ratée, on réessaie"
+            jour=$(TZ=Europe/Paris date +%F)
+            if [ "$jour" != "$sauve" ] && [ -s /tmp/cache.json ]; then archiver && sauve=$jour || echo "sauvegarde ratée, on réessaie au prochain tour"; fi
             h=$(TZ=Europe/Paris date +%-H); j=$(TZ=Europe/Paris date +%u)
             if [ "$j" -le 5 ] && [ "$h" -ge 7 ] && [ "$h" -lt 19 ]; then sleep 240; else sleep 1800; fi
           done
