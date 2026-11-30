@@ -235,6 +235,10 @@
   const slug = (s) => plat(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
   const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36).slice(0, 5); };
   const etatDe = (s) => { const p = plat(s || ''); return ETATS.find((e) => e.mots.some((m) => p === m)); };
+  /* Le pad d'un article ne doit pas changer quand on corrige sa ligne (une faute, un prénom ajouté) :
+   * la copie de GitHub suit chaque ligne dans l'historique des pads et donne, pour une ligne retouchée,
+   * le pad qu'elle avait avant. CORR : { boite: {ligne: pad}, conference: {ligne: pad} } */
+  let CORR = { boite: {}, conference: {} };
   const params = new URLSearchParams(location.search);
   const CHEF = params.get('chef');
 
@@ -269,7 +273,9 @@
       if (reste.length === 1) a.sujet = reste[0];
       else { [a.rubrique, a.sujet, a.equipe] = reste; a.equipe = reste.slice(2).join(', '); }
       if (!a.sujet) continue;
-      nommerPad(num.num, a);
+      a.ligne = l; nommerPad(num.num, a);
+      if (CORR.conference[l]) a.pad = CORR.conference[l];
+      a.cle = a.pad;
       page.articles.push(a);
     }
     numeros.forEach((n) => n.pages.sort((x, y) => x.n - y.n));
@@ -292,17 +298,23 @@
     const vus = new Set(num.pages.flatMap((p) => p.articles.map((a) => a.pad)));
     num.propositions = { n: 0, nom: 'Articles proposés', articles: [] };
     for (const brut of (txt || '').split(/\r?\n/)) {
-      const l = brut.trim();
-      if (!l || l.startsWith('#') || l.startsWith('//')) continue;
-      const champs = l.replace(/^[-•*]\s*/, '').split(/\s*[·|;]\s*|\s+[-–—]\s+/).filter(Boolean);
-      const a = { rubrique: '', sujet: '', equipe: '', cible: 0, etat: null, id: '' };
-      if (champs.length >= 3) { a.rubrique = champs[0]; a.sujet = champs[1]; a.equipe = champs.slice(2).join(', '); }
-      else { a.sujet = champs[0]; a.equipe = champs[1] || ''; }
-      if (!a.sujet) continue;
-      nommerPad(num.num, a);
-      if (vus.has(a.pad)) continue;
+      const a = articleBoite(num.num, brut);
+      if (!a || vus.has(a.pad)) continue;
       vus.add(a.pad); num.propositions.articles.push(a);
     }
+  }
+  function articleBoite(n, brut) {
+    const l = brut.trim();
+    if (!l || l.startsWith('#') || l.startsWith('//')) return null;
+    const champs = l.replace(/^[-•*]\s*/, '').split(/\s*[·|;]\s*|\s+[-–—]\s+/).filter(Boolean);
+    const a = { rubrique: '', sujet: '', equipe: '', cible: 0, etat: null, id: '', ligne: l };
+    if (champs.length >= 3) { a.rubrique = champs[0]; a.sujet = champs[1]; a.equipe = champs.slice(2).join(', '); }
+    else { a.sujet = champs[0]; a.equipe = champs[1] || ''; }
+    if (!a.sujet) return null;
+    nommerPad(n, a);
+    if (CORR.boite[l]) a.pad = CORR.boite[l];
+    a.cle = a.pad;
+    return a;
   }
 
   /* ---- Lire un pad d'article ---- */
@@ -366,6 +378,7 @@
     if (copie && copie.boite != null && new Date(copie.lu) > boiteDirecte) boite = copie.boite;
     // le rédacteur en chef relit la boîte à sujets en direct une fois sur deux (Framapad : 10 lectures par 1 min 30)
     if (CHEF && tour++ % 2 === 0) { try { boite = await lireTexte(BOITE); } catch (e) { /* on garde la copie */ } }
+    if (copie && copie.corr) CORR = { boite: copie.corr.boite || {}, conference: copie.corr.conference || {} };
     if (conference == null) {
       erreur = 'La conférence de rédaction ne répond pas pour l’instant. La page réessaie toute seule.';
     } else {
@@ -453,7 +466,10 @@
     if (!m) return null;
     const num = numeros.find((n) => n.num === m[1]);
     if (!num) return null;
-    for (const p of [...num.pages, ...(num.propositions ? [num.propositions] : [])]) for (const a of p.articles) if (a.cle === decodeURIComponent(m[2])) return { num, p, a };
+    const cle = decodeURIComponent(m[2]);
+    for (const p of [...num.pages, ...(num.propositions ? [num.propositions] : [])]) for (const a of p.articles) if (a.cle === cle || slug(a.id || a.sujet) === cle) return { num, p, a };
+    // la ligne a disparu ou n'est pas encore dans la copie : le pad, lui, est toujours là, on le garde ouvert
+    if (/^(gazette-dupanloup|gdp)-n\d+-[a-z0-9-]+$/.test(cle)) return { num, p: { n: -1 }, a: { rubrique: '', sujet: (pads[cle] && pads[cle].titre) || 'Article', equipe: '', cible: 0, etat: null, id: '', pad: cle, cle, horsListe: true } };
     return null;
   }
   function rendreArticle() {
@@ -461,7 +477,7 @@
     $('vue-article').hidden = !t; $('vue-cdf').hidden = !!t;
     if (!t) { padOuvert = ''; $('pad-article').removeAttribute('src'); return; }
     const { num, p, a } = t, d = pads[a.pad] || lirePad(''), e = etatArticle(a);
-    $('art-rub').textContent = [`N° ${num.num}`, p.n === 1 ? 'la une' : p.n === 0 ? 'article proposé' : 'page ' + p.n, a.rubrique].filter(Boolean).join(' · ');
+    $('art-rub').textContent = [`N° ${num.num}`, p.n === 1 ? 'la une' : p.n === 0 ? 'article proposé' : p.n < 0 ? 'article hors du chemin de fer' : 'page ' + p.n, a.rubrique].filter(Boolean).join(' · ');
     $('art-titre').textContent = d.titre || a.sujet;
     $('art-ligne').innerHTML = `<span class="badge-etat e-${e.k}">${e.nom}</span>${a.equipe ? `<span>Équipe : ${esc(a.equipe)}</span>` : ''}<span>${d.mots} mot${d.mots > 1 ? 's' : ''}${a.cible ? ' sur ' + a.cible : ''}</span>${d.titre ? `<span>Sujet : ${esc(a.sujet)}</span>` : ''}`;
     $('apercu').innerHTML = d.vide ? '<p class="vide">Rien d’écrit pour l’instant. L’aperçu se remplit tout seul quand ton équipe écrit dans le pad, avec quelques minutes de retard.</p>' :
