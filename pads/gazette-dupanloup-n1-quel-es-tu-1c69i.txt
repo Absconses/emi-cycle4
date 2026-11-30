@@ -1,0 +1,10 @@
+TITRE : Quel gourmandise de Noël es-tu ?
+CHAPÔ : Es-tu un chocolat chaud, une raclette ou un pain d'épices ?
+TEXTE :
+(ton article, en paragraphes courts)
+INTERTITRE : 
+PHOTO : (ce qu’on voit)
+LÉGENDE : 
+CRÉDIT : Photo : 
+SIGNÉ : 
+ÉTAT : en écriture

@@ -1,0 +1,35 @@
+# CONFÉRENCE DE RÉDACTION · Gazette de Dupanloup
+# Ce pad pilote la salle de rédaction du club : ce que tu écris ici apparaît dans le chemin de fer, en direct.
+# Les lignes qui commencent par # sont des notes : la page ne les affiche pas.
+# Une ligne par article : rubrique · sujet · équipe · nombre de mots · état
+# États : commandé, en écriture, à relire, à corriger, validé, maquetté (sans état, la page le devine).
+# Ne change plus le sujet d'un article commencé : son pad en dépend. Si le sujet a un #repère, tu peux changer le sujet : le pad suit le repère.
+
+NUMÉRO 1
+Bouclage : à fixer
+
+PAGE 1 · La une
+Sport · Le cross de Dupanloup · toute la rédaction
+Actualité · Le Pape à Paris · F, C
+
+PAGE 2 · Vie du collège
+Vie du collège · L'histoire du CDI · à attribuer
+Culture · Nouveautés : livres, films, jeux · à attribuer
+
+PAGE 3 · Conseils
+Conseils · Des conseils pour bien commencer l'année · N, F
+Conseils · Comment convaincre ses parents de... · à attribuer · #convaincre-ses-parents
+
+PAGE 4 · Culture
+Musique · La tournée de Céline Dion · N
+
+PAGE 5 · Test
+Test · Quel ... es-tu ? · à attribuer · #quel-es-tu
+# À choisir : portrait chinois (L) ou recettes de cuisine (I, K ou T, K). Une fois choisi, remplace le sujet et l'équipe : le #repère garde le même pad.
+Test · Portrait chinois ou recettes de cuisine (à choisir) · L ou I, K ou T, K · #test-a-choisir
+
+Page 6 recette de raclette 
+comment réussir une bonne raclette 
+
+Page 7 l'ours 
+Le noms de tout les contributeurs au journal 

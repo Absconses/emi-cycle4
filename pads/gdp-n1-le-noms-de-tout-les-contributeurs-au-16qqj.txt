@@ -1,0 +1,44 @@
+pierre––––––––––– Vous êtes libre d’effacer ce texte (après lecture !) ou de le conserver –––––––––––
+
+Bienvenue sur Framapad !
+
+Ce service vous est mis à disposition par une petite association : Framasoft (coucou !).
+Si vous l’utilisez aujourd’hui, c’est parce que d’autres l’ont financé en nous faisant un don.
+Vous pouvez, vous aussi, participer à la poursuite de nos actions (merci !)
+➡️ https://soutenir.framasoft.org
+
+Framapad est un des nombreux projets de Framasoft, association d éducation populaire aux enjeux du numérique et des communs culturels.
+
+➡ Comment commencer ?
+• Renseignez votre nom ou pseudo, en cliquant sur l’icône « utilisateurs » en haut à droite.
+• Choisissez votre couleur d’écriture au même endroit.
+• Lancez-vous : écrivez sur votre pad !
+• Les contributions de chacun⋅e se synchronisent « en temps réel » sous leur propre couleur.
+
+➡ Comment partager / collaborer ?
+• Sélectionnez et copiez l’URL (l’adresse web dans la grande barre en haut à gauche du navigateur)
+• Partagez-la aux personnes qui participeront à l’écriture collaborative.
+• Attention : toute personne ayant cette adresse d’accès peut modifier le pad à sa convenance.
+• Utilisez l’onglet chat (en bas à droite) pour séparer les discussions du texte sur lequel vous travaillez.
+
+➡ Comment sauvegarder ?
+• Il n’y a rien à faire : le texte est automatiquement sauvegardé, à chaque caractère tapé.
+• Marquez une version (un état du pad) en cliquant sur l’icône « étoile ».
+• Retrouvez toute l’évolution du pad et vos versions marquées d’une étoile dans l’historique (icône « horloge »).
+• Importez et exportez votre texte avec l’icône « double flèche » (formats HTML, texte brut, PDF, ODF…) ou avec un copier/coller.
+
+Important ! N’oubliez pas de conserver quelque part l’adresse web (URL) de votre pad.
+
+Bon travail collaboratif !
+
+L’équipe de Framasoft
+
+–––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––
+
+**ATTENTION**
+CETTE INSTANCE PROPOSE DES PADS À EFFACEMENT AUTOMATIQUE !
+VOS PADS SERONT AUTOMATIQUEMENT SUPPRIMÉS AU BOUT DE 365 JOURS (1 AN) SANS ÉDITION !
+
+Si le contenu de votre pad annuel a été effacé, c’est qu’il n’avait pas été modifié depuis plus de 365 jours consécutifs.
+
+

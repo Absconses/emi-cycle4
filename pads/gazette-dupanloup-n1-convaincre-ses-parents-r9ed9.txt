@@ -1,0 +1,12 @@
+SURTITRE : 
+TITRE : Comment convaincre tes parents que le Père Noël existe ?
+CHAPÔ :  Découvre quelques méthodes pour arriver à convaincre tes parents !
+TEXTE :
+(ton article, en paragraphes courts)
+INTERTITRE : 
+PHOTO : (ce qu’on voit)
+LÉGENDE : 
+CRÉDIT : Photo : 
+SIGNÉ : 
+ÉTAT : en écriture
+
