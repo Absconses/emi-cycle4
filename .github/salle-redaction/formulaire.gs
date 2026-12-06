@@ -5,7 +5,8 @@
  * « Exécuter en tant que : moi », « Qui a accès : tout le monde ». Copier l'URL de l'application Web.
  * Retirer une proposition : écrire x dans la colonne « retiré ». Ne pas modifier la colonne « pad ». */
 const FEUILLE = 'Feuille 1';
-const feuille = () => SpreadsheetApp.getActive().getSheetByName(FEUILLE);
+const TABLEAU = '1l9_141IMCrM0xzlqnCD2DmyBr_70B83p1pIRJXvKxRU';   // id du tableau des propositions
+const feuille = () => SpreadsheetApp.openById(TABLEAU).getSheetByName(FEUILLE);
 const sortie = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 
 function doGet() {
