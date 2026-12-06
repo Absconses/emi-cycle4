@@ -15,8 +15,8 @@ const debut = page.indexOf('const INSTANCE'), fin = page.indexOf('/* ---- Lire u
 if (debut < 0 || fin < 0) throw new Error('redaction.html : repères introuvables');
 const ctx = { location: { search: '' }, URLSearchParams, document: {} };
 vm.createContext(ctx);
-vm.runInContext(page.slice(debut, fin) + '\nthis.lire = { INSTANCE, CONFERENCE, BOITE, lireConference, ajouterPropositions, articleBoite, FORMULAIRE, regler: (c) => { CORR = c; }, propositions: (p) => { PROPS = p; } };', ctx);
-const { INSTANCE, CONFERENCE, BOITE, lireConference, ajouterPropositions, articleBoite, FORMULAIRE, regler, propositions } = ctx.lire;
+vm.runInContext(page.slice(debut, fin) + '\nthis.lire = { INSTANCE, CONFERENCE, BOITE, lireConference, ajouterPropositions, articleBoite, FORMULAIRE, depuisChemin, regler: (c) => { CORR = c; }, propositions: (p) => { PROPS = p; } };', ctx);
+const { INSTANCE, CONFERENCE, BOITE, lireConference, ajouterPropositions, articleBoite, FORMULAIRE, depuisChemin, regler, propositions } = ctx.lire;
 import { lignees } from './lignees.mjs';
 
 const PAUSE = +process.env.PAUSE_MS || 9500;   // 10 exports au plus par fenêtre de 90 s
@@ -68,9 +68,13 @@ const maintenant = Date.now();
 const platir = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 // les propositions du formulaire (tableau Google) : leur pad est fixé à l'envoi
-let formulaire = ancien.formulaire || null;
+// et le chemin de fer, quand le rédacteur en chef le gère par boutons (il remplace alors la conférence)
+let formulaire = ancien.formulaire || null, chemin = ancien.chemin || null, versionChemin = ancien.versionChemin || 0, retirees = ancien.retirees || [];
 if (FORMULAIRE) {
-  try { const rep = await fetch(FORMULAIRE, { signal: AbortSignal.timeout(30000) }); const j = await rep.json(); if (Array.isArray(j.propositions)) formulaire = j.propositions; }
+  try {
+    const rep = await fetch(FORMULAIRE, { signal: AbortSignal.timeout(30000) }); const j = await rep.json();
+    if (Array.isArray(j.propositions)) { formulaire = j.propositions; chemin = j.chemin || null; versionChemin = j.version || 0; retirees = j.retirees || []; }
+  }
   catch (e) { console.warn('formulaire : ' + e.message); }
   propositions(formulaire || []);
   for (const r of formulaire || []) if (r.pad) registre.boite['f:' + r.id] = { pad: r.pad, texte: `${r.sujet} ${r.equipe || ''}`.trim(), vu: maintenant };
@@ -94,7 +98,7 @@ if (!FORMULAIRE && bt.lignes && N1) for (const L of bt.lignes) {
 if (!FORMULAIRE && !bt.lignes) { registre.boite = avant.boite; Object.assign(corr.boite, (ancien.corr || {}).boite); }
 else for (const [id, r] of Object.entries(avant.boite)) if (!registre.boite[id] && maintenant - r.vu < 15 * 864e5) registre.boite[id] = r;
 
-if (conf.lignes) {
+if (conf.lignes && !chemin) {
   const padsConf = new Map();
   for (const n of lireConference(conference)) for (const p of n.pages) for (const a of p.articles) padsConf.set(a.ligne, a);
   const dejaPris = new Set(Object.values(avant.conference).map((r) => r.pad));
@@ -121,7 +125,7 @@ if (conf.lignes) {
   for (const [id, r] of Object.entries(avant.conference)) if (!registre.conference[id] && r.vu && maintenant - r.vu < 15 * 864e5) registre.conference[id] = r;
 } else { registre.conference = avant.conference; Object.assign(corr.conference, (ancien.corr || {}).conference); }
 
-const numeros = lireConference(conference);
+const numeros = chemin ? depuisChemin(chemin) : lireConference(conference);
 ajouterPropositions(numeros, boite);
 const noms = [...new Set(numeros.flatMap((n) => [...n.pages, ...(n.propositions ? [n.propositions] : [])].flatMap((p) => p.articles.map((a) => a.pad))))];
 const pads = {};
@@ -132,7 +136,7 @@ for (const nom of noms) {
 /* Lignes effacées dont le pad a du texte : le rédacteur en chef les voit dans sa vue, pour ne rien perdre.
  * anciens.json : les textes perdus avant ce suivi (jusqu'à la date indiquée). 3 pads relus au plus par passage. */
 const effaces = [], dejaLus = new Map((ancien.effaces || []).map((e) => [e.pad, e]));
-const visibles = new Set(noms);
+const visibles = new Set([...noms, ...((chemin && chemin.corbeille) || []).map((c) => c.article.pad)]);
 let anciens = []; try { anciens = JSON.parse(fs.readFileSync(new URL('./anciens.json', import.meta.url), 'utf8')); } catch (e) { /* aucun */ }
 const candidats = [
   ...['boite', 'conference'].flatMap((src) => Object.values(registre[src]).filter((r) => r.vu && r.vu < maintenant).map((r) => ({ ...r, source: src === 'boite' ? 'boîte à sujets' : 'conférence' }))),
@@ -145,7 +149,7 @@ for (const r of candidats) {
   if (texte == null) { if (relus >= 3) continue; relus++; try { texte = await exporter(r.pad); } catch (e) { continue; } }
   if (!vide(texte)) effaces.push({ pad: r.pad, ligne: r.texte, source: r.source, depuis: r.vu, texte });
 }
-fs.writeFileSync(process.argv[3] || 'cache.json', JSON.stringify({ lu: new Date().toISOString(), conference, boite, formulaire, corr, registre, pads, effaces }));
+fs.writeFileSync(process.argv[3] || 'cache.json', JSON.stringify({ lu: new Date().toISOString(), conference, boite, formulaire, chemin, versionChemin, retirees, corr, registre, pads, effaces }));
 // l'historique complet de la boîte et de la conférence, pour la sauvegarde du jour
 if (process.env.HISTOIRES) { fs.mkdirSync(process.env.HISTOIRES, { recursive: true }); for (const [n, h] of [['boite', bt.brut], ['conference', conf.brut]]) if (h) fs.writeFileSync(`${process.env.HISTOIRES}/${n}.etherpad.json`, h); }
 console.log(`conférence + ${noms.length} pads lus, ${Object.keys(corr.boite).length + Object.keys(corr.conference).length} lignes retouchées suivies`);

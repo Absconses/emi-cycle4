@@ -99,12 +99,37 @@
 .chef #effaces { margin-top: 14px; border-top: 1px solid #d8cfb8; padding-top: 10px; font-size: 15px; }
 .chef #effaces h4 { margin: 0 0 4px; color: #9a2a1a; }
 .chef #effaces p { margin: 0 0 6px; }
+.statut-num[hidden] { display: none; }
 .statut-num { display: inline-block; margin: 6px 0 0; padding: 4px 10px; background: var(--marine); color: #fff; font-size: 14px; font-weight: 700; }
 .chef-btn { margin-left: auto; background: none; border: 1px solid currentColor; color: inherit; font: inherit; font-size: 14px; padding: 4px 10px; cursor: pointer; border-radius: 3px; }
 .chef-code { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px 16px; background: #fffdf7; border-bottom: 2px solid var(--marine); font-size: 15px; }
 .chef-code[hidden] { display: none; }
 .chef-code input { font: inherit; padding: 4px 8px; width: 9em; }
 #code-msg { color: #9a2a1a; }
+body.par-boutons .si-pad, body.par-boutons #pad-chef, body.par-boutons .chef details { display: none; }
+body:not(.par-boutons) .si-boutons { display: none !important; }
+.reglages-num { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; font-size: 14px; }
+.reglages-num label { display: flex; flex-direction: column; gap: 2px; font-weight: 700; }
+.reglages-num input, .reglages-num select, .dlg input, .dlg select { font: inherit; font-weight: 400; padding: 4px 6px; border: 1px solid #aaa; }
+.etat-chef { min-height: 1.2em; margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--vert); }
+.etat-chef.rate { color: #9a2a1a; }
+.carte { display: flex; flex-direction: column; flex: var(--poids, 1) 0 auto; }
+.carte > .bloc { flex: 1 0 auto; }
+.carte.glisse { opacity: .4; }
+.outils-art, .outils-page { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
+.outils-art button, .outils-page button, .ajout-page { font: 600 12px/1 var(--mono); background: #fff; border: 1px solid var(--filet); color: var(--marine); padding: 3px 5px; cursor: pointer; min-width: 22px; }
+.outils-art button:hover, .outils-page button:hover { background: var(--marine); color: #fff; }
+.outils-page { margin: -2px 0 6px; }
+.page.cible { outline: 3px dashed var(--or); outline-offset: 2px; }
+.ajout-page { width: 220px; min-height: 311px; border: 2px dashed var(--filet); font-size: 14px; background: transparent; }
+#corbeille { margin-top: 14px; border-top: 1px solid #d8cfb8; padding-top: 10px; font-size: 14px; }
+#corbeille h4 { margin: 0 0 4px; }
+#corbeille li { margin: 2px 0; }
+.dlg { border: 2px solid var(--marine); padding: 16px 18px; max-width: min(440px, 92vw); background: #fffdf7; }
+.dlg::backdrop { background: rgba(0, 0, 40, .35); }
+.dlg label { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; font-weight: 700; font-size: 14px; }
+.dlg p { font-size: 15px; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 10px; margin: 6px 0 0; }
 .chef summary { cursor: pointer; font-weight: 700; color: var(--marine); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media print {
@@ -132,7 +157,18 @@
 <main class="redac">
   <section class="chef" id="chef" hidden aria-labelledby="chef-titre">
     <h3 id="chef-titre">Rédacteur en chef · la conférence de rédaction</h3>
-    <p style="margin:0 0 10px;font-size:15px">Ce que tu écris dans ce pad apparaît dans le chemin de fer en dessous, en direct (une trentaine de secondes). Les textes des élèves y arrivent toutes les 5 à 10 minutes, sauf l'article que tu ouvres, relu en direct. <strong>Garde ton code pour toi</strong>, et sur un poste partagé clique sur « Quitter le mode chef » en partant (fermer l'onglet suffit aussi).</p>
+    <div class="si-boutons">
+      <p style="margin:0 0 10px;font-size:15px">Tu gères le chemin de fer avec les boutons sous chaque article et chaque page : <b>✎</b> modifier, <b>⇄</b> changer de page (ou fais glisser la carte), <b>↑ ↓</b> changer l'ordre, <b>🗑</b> mettre à la corbeille. Rien n'est jamais effacé : la corbeille, en bas de ce cadre, permet de tout remettre. Les élèves voient les changements en quelques minutes. <strong>Garde ton code pour toi</strong>, et sur un poste partagé clique sur « Quitter le mode chef » en partant.</p>
+      <form class="reglages-num" id="reglages-num" autocomplete="off">
+        <label>Titre du numéro <input id="r-label" maxlength="60" placeholder="Spécial Noël"></label>
+        <label>Bouclage <input id="r-bouclage" maxlength="40" placeholder="vendredi 12 décembre"></label>
+        <label>Chemin de fer <select id="r-statut"><option value="">ouvert</option><option value="arrete">arrêté</option><option value="boucle">bouclé</option></select></label>
+        <button class="btn" type="submit">Enregistrer</button>
+        <button class="lien-btn" type="button" id="r-nouveau">+ Nouveau numéro</button>
+      </form>
+      <p class="etat-chef" id="etat-chef" role="status"></p>
+    </div>
+    <p class="si-pad" style="margin:0 0 10px;font-size:15px">Ce que tu écris dans ce pad apparaît dans le chemin de fer en dessous, en direct (une trentaine de secondes). Les textes des élèves y arrivent toutes les 5 à 10 minutes, sauf l'article que tu ouvres, relu en direct. <strong>Garde ton code pour toi</strong>, et sur un poste partagé clique sur « Quitter le mode chef » en partant (fermer l'onglet suffit aussi).</p>
     <iframe class="pad" id="pad-chef" title="Le pad de la conférence de rédaction"></iframe>
     <details>
       <summary>Comment écrire la conférence</summary>
@@ -148,6 +184,10 @@
         <li>Toute autre ligne devient un article. Pour une consigne ou un rappel (« rajouter des photos »), commence la ligne par <code>#</code> : c'est une note pour toi, la page ne l'affiche pas.</li>
       </ul>
  </details>
+    <div id="corbeille" class="si-boutons" hidden>
+      <h4>Corbeille</h4>
+      <ul id="liste-corbeille"></ul>
+    </div>
     <div id="effaces" hidden>
       <h4>Lignes effacées : textes à sauver</h4>
       <p>Ces articles ont perdu leur ligne (dans la boîte ou la conférence), mais leur pad contient du texte. Remets la ligne, ou fais recopier le texte. Une ligne reste ici 15 jours.</p>
@@ -240,6 +280,8 @@
     </div>
   </section>
 </main>
+<dialog id="dlg" class="dlg"><form method="dialog" id="dlg-form"><h3 id="dlg-titre"></h3><div id="dlg-champs"></div>
+  <p class="dlg-actions"><button class="lien-btn" value="non" formnovalidate>Annuler</button> <button class="btn" value="oui" id="dlg-ok">Valider</button></p></form></dialog>
 
 <script>
 (function () {
@@ -346,6 +388,19 @@
     if (a.pad.length > 50) { const debut = `gdp-n${n}-`, fin = `-${h}`; a.pad = debut + a.cle.slice(0, 50 - debut.length - fin.length).replace(/-+$/, '') + fin; }
   }
 
+  /* ---- Le chemin de fer géré par boutons (onglet « Chemin de fer » du tableau Google) ----
+   * { numeros: [{ num, label, bouclage, statut, pages: [{ nom, articles: [{ rubrique, sujet, equipe, cible, etat, pad }] }] }],
+   *   corbeille: [{ article, num, page, quand }] }. Le numéro d'une page est sa place dans la liste. */
+  let CHEMIN = null, VERSION = 0;
+  function depuisChemin(ch) {
+    return (ch.numeros || []).map((x) => ({
+      num: String(x.num), label: x.label || '', bouclage: x.bouclage || '', statut: x.statut || '',
+      pages: (x.pages || []).map((p, i) => ({ n: i + 1, nom: p.nom || '', articles: (p.articles || []).map((a) => ({
+        rubrique: a.rubrique || '', sujet: a.sujet || '', equipe: a.equipe || '', cible: +a.cible || 0,
+        etat: ETATS.find((e) => e.k === a.etat) || null, id: '', pad: a.pad, cle: a.pad, ligne: '' })) })),
+    }));
+  }
+
   /* ---- Lire la boîte à sujets : une ligne par proposition, « sujet · prénoms » ou « rubrique · sujet · prénoms ».
    * Les propositions vont au premier numéro de la conférence. Leur pad porte le nom qu'aurait le même sujet
    * dans une page de ce numéro : quand le rédacteur en chef y recopie la ligne, l'équipe garde son pad. */
@@ -436,25 +491,32 @@
   }
 
   async function charger() {
-    let conference = null, copie = null;
+    let conference = null, copie = null, fiche = null;
     try { copie = await lireCopie(); } catch (e) { /* pas de copie : on tente Framapad */ }
-    if (CHEF || !copie) { try { conference = await lireTexte(CONFERENCE); } catch (e) { /* Framapad ne répond pas */ } }
-    if (conference == null && copie) conference = copie.conference;
-    if (copie && copie.boite != null && new Date(copie.lu) > boiteDirecte) boite = copie.boite;
-    // le rédacteur en chef relit la boîte à sujets en direct une fois sur deux (Framapad : 10 lectures par 1 min 30)
-    if (CHEF && tour++ % 2 === 0) { try { boite = await lireTexte(BOITE); } catch (e) { /* on garde la copie */ } }
-    if (CHEF && copie) afficherEffaces(copie.effaces || []);
     if (FORMULAIRE) {
-      let rows = copie && copie.formulaire;
-      if (CHEF) { try { rows = (await lireFormulaire()) || rows; } catch (e) { /* on garde la copie */ } }
-      if (rows) PROPS = fusionner(rows);
+      if (copie && copie.formulaire) fiche = { propositions: copie.formulaire, chemin: copie.chemin || null, version: copie.versionChemin || 0, retirees: copie.retirees || [] };
+      // le rédacteur en chef lit le tableau en direct (sauf pendant qu'il déplace une carte)
+      if (CHEF && !enCours) { try { fiche = (await lireFiche()) || fiche; } catch (e) { /* on garde la copie */ } }
+      if (fiche && fiche.propositions) PROPS = fusionner(fiche.propositions);
     }
+    const parBoutons = !!(fiche && fiche.chemin);
+    if (parBoutons && !enCours) { CHEMIN = fiche.chemin; VERSION = fiche.version; RETIREES = fiche.retirees || []; }
+    if (!parBoutons) {
+      if (CHEF || !copie) { try { conference = await lireTexte(CONFERENCE); } catch (e) { /* Framapad ne répond pas */ } }
+      if (conference == null && copie) conference = copie.conference;
+    }
+    if (copie && copie.boite != null && new Date(copie.lu) > boiteDirecte) boite = copie.boite;
+    // sans formulaire, le rédacteur en chef relit la boîte à sujets en direct une fois sur deux (Framapad : 10 lectures par 1 min 30)
+    if (CHEF && !FORMULAIRE && tour++ % 2 === 0) { try { boite = await lireTexte(BOITE); } catch (e) { /* on garde la copie */ } }
+    if (CHEF && copie) afficherEffaces(copie.effaces || []);
     if (copie && copie.corr) CORR = { boite: copie.corr.boite || {}, conference: copie.corr.conference || {} };
-    if (conference == null) {
+    if (parBoutons) { if (!enCours) { numeros = depuisChemin(CHEMIN); ajouterPropositions(numeros, boite); } erreur = ''; }
+    else if (conference == null) {
       erreur = 'La conférence de rédaction ne répond pas pour l’instant. La page réessaie toute seule.';
     } else {
       numeros = lireConference(conference); ajouterPropositions(numeros, boite); erreur = '';
     }
+    document.body.classList.toggle('par-boutons', parBoutons);
     if (copie) {
       copieDu = new Date(copie.lu);
       for (const [nom, txt] of Object.entries(copie.pads || {})) pads[nom] = lirePad(txt);
@@ -464,7 +526,7 @@
     const t = CHEF && trouverArticle();
     if (t) { try { pads[t.a.pad] = lirePad(await lireTexte(t.a.pad)); } catch (e) { /* on garde la copie */ } }
     derniereMaj = new Date();
-    rendre();
+    if (!enCours) rendre();
   }
 
   function afficherEffaces(liste) {
@@ -476,9 +538,9 @@
   /* ---- Le formulaire de propositions ---- */
   const miennes = [];   // envoyées depuis cette page, en attendant la prochaine copie
   const fusionner = (rows) => { const v = new Set(rows.map((r) => r.pad)); return [...rows, ...miennes.filter((r) => !v.has(r.pad))]; };
-  async function lireFormulaire() {
-    const rep = await fetch(FORMULAIRE, { signal: AbortSignal.timeout(ATTENTE) });
-    const j = await rep.json(); return j.propositions;
+  async function lireFiche() {
+    const rep = await fetch(FORMULAIRE, { signal: AbortSignal.timeout(ATTENTE + 4000) });
+    return rep.json();
   }
   if (FORMULAIRE) {
     $('form-prop').hidden = false; $('etapes-form').hidden = false;
@@ -544,12 +606,13 @@
       if (ps[i].n === 1 || i === ps.length - 1 || ps[i].n % 2 === 1 || ps[i + 1].n !== ps[i].n + 1) { planches.push([ps[i]]); i++; }
       else { planches.push([ps[i], ps[i + 1]]); i += 2; }
     }
-    $('cdf').innerHTML = planches.map((pl) => `<div class="planche">${pl.map(pageHTML).join('')}</div>`).join('');
+    $('cdf').innerHTML = planches.map((pl) => `<div class="planche">${pl.map(pageHTML).join('')}</div>`).join('') + (edition() ? '<button type="button" class="ajout-page" data-act="page+">+ Ajouter une page</button>' : '');
+    if (edition()) rendreChef(num);
     const props = num === numListe(numeros) && num.propositions ? num.propositions.articles : null;
     $('propositions').hidden = !props;
     if (props) {
       $('sous-prop').textContent = props.length ? `${props.length} article${props.length > 1 ? 's' : ''} en attente d'une page. Clique sur un article pour ouvrir son pad.` : 'Aucune proposition pour l’instant. Une idée d’article ? Clique sur « Lancer un article ».';
-      $('blocs-prop').innerHTML = props.map(blocHTML).join('');
+      $('blocs-prop').innerHTML = props.map((a) => edition() ? carteHTML(a, true) : blocHTML(a)).join('');
     }
     rendreArticle();
   }
@@ -566,10 +629,207 @@
   }
 
   function pageHTML(p) {
-    const blocs = p.articles.map(blocHTML).join('');
-    return `<div class="page${p.n === 1 ? ' p-une' : ''}"><div class="page-tete"><b>${p.n === 1 ? 'La une' : 'Page ' + p.n}</b><span>${esc(p.n === 1 && /^la une$/i.test(p.nom) ? '' : p.nom)}</span></div>
+    const ed = edition();
+    const blocs = p.articles.map((a) => ed ? carteHTML(a) : blocHTML(a)).join('');
+    const outils = ed ? `<div class="outils-page">${[['art+', '+ article', 'Ajouter un article dans cette page'], ['renommer', '✎', 'Renommer la page'], ['page<', '←', 'Avancer la page'], ['page>', '→', 'Reculer la page'], ['page-', '🗑', 'Supprimer la page']].map(([k, t, l]) => `<button type="button" data-act="${k}" data-page="${p.n - 1}" title="${l}" aria-label="${l}">${t}</button>`).join('')}</div>` : '';
+    return `<div class="page${p.n === 1 ? ' p-une' : ''}" data-page="${p.n - 1}"><div class="page-tete"><b>${p.n === 1 ? 'La une' : 'Page ' + p.n}</b><span>${esc(p.n === 1 && /^la une$/i.test(p.nom) ? '' : p.nom)}</span></div>${outils}
       <div class="blocs">${blocs || '<div class="vide">Page à remplir</div>'}</div><span class="num-page">${p.n}</span></div>`;
   }
+  const edition = () => !!(CHEF && CHEMIN);
+  function carteHTML(a, prop) {
+    const b = (k, t, l) => `<button type="button" data-act="${k}" data-pad="${esc(a.pad)}" title="${l}" aria-label="${l}">${t}</button>`;
+    const outils = prop ? b('placer', '→ page', 'Placer dans une page') + b('prop-', '🗑', 'Retirer la proposition')
+      : b('modifier', '✎', 'Modifier') + b('deplacer', '⇄', 'Changer de page') + b('haut', '↑', 'Monter') + b('bas', '↓', 'Descendre') + b('art-', '🗑', 'Mettre à la corbeille');
+    return `<div class="carte" draggable="true" data-pad="${esc(a.pad)}" data-prop="${prop ? 1 : ''}" style="--poids:${Math.max(1, Math.round((a.cible || 150) / 100))}">${blocHTML(a)}<div class="outils-art">${outils}</div></div>`;
+  }
+
+  /* ---- Les boutons du rédacteur en chef ---- */
+  let enCours = false, RETIREES = [];
+  const etatChef = (t, rate) => { $('etat-chef').textContent = t; $('etat-chef').classList.toggle('rate', !!rate); };
+  async function envoyerChef(o) {
+    const rep = await fetch(FORMULAIRE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...o, cle: CHEF }), signal: AbortSignal.timeout(30000) });
+    return rep.json();
+  }
+  const numCh = (ch) => ch.numeros.find((x) => String(x.num) === String(courant));
+  function chercher(ch, pad) {
+    for (const x of ch.numeros) for (const [ip, p] of x.pages.entries()) { const i = p.articles.findIndex((a) => a.pad === pad); if (i >= 0) return { x, p, ip, i, a: p.articles[i] }; }
+    return null;
+  }
+  // applique un changement au chemin de fer, l'affiche tout de suite, puis l'enregistre (deux essais si quelqu'un d'autre a enregistré entre-temps)
+  async function modifier(fn) {
+    enCours = true; etatChef('Enregistrement…');
+    try {
+      for (let essai = 0; essai < 2; essai++) {
+        const ch = JSON.parse(JSON.stringify(CHEMIN));
+        if (fn(ch) === false) { etatChef(''); return false; }
+        numeros = depuisChemin(ch); ajouterPropositions(numeros, boite); rendre();
+        const j = await envoyerChef({ action: 'chemin', version: VERSION, chemin: ch });
+        if (j.ok) { CHEMIN = ch; VERSION = j.version; etatChef('Enregistré ✓'); return true; }
+        if (j.conflit && j.chemin) { CHEMIN = j.chemin; VERSION = j.version; continue; }
+        throw new Error(j.erreur || 'refus');
+      }
+      throw new Error('conflit');
+    } catch (e) {
+      numeros = depuisChemin(CHEMIN); ajouterPropositions(numeros, boite);
+      etatChef(e.message === 'chef' ? 'Pas enregistré : ton code n’est pas reconnu par le tableau.' : 'Pas enregistré (connexion ?). Réessaie.', true);
+      return false;
+    } finally { enCours = false; rendre(); }
+  }
+  async function statutProposition(a, statut) {
+    const r = (PROPS || []).find((x) => x.pad === a.pad); if (!r) return;
+    const j = await envoyerChef({ action: 'proposition', id: r.id, statut });
+    if (!j.ok) throw new Error(j.erreur || 'refus');
+    if (statut) { PROPS = PROPS.filter((x) => x !== r); if (statut === 'x') RETIREES.push({ ...r, statut: 'x' }); }
+  }
+
+  // une petite fenêtre de saisie : champs [{ k, label, valeur, type: 'texte'|'nombre'|'choix', choix: [[v, t]] }]
+  function demander(titre, champs, texte) {
+    return new Promise((ok) => {
+      $('dlg-titre').textContent = titre;
+      $('dlg-champs').innerHTML = (texte ? `<p>${esc(texte)}</p>` : '') + champs.map((c) => `<label>${esc(c.label)}${c.type === 'choix'
+        ? `<select data-k="${c.k}">${c.choix.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(c.valeur) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+        : `<input data-k="${c.k}" ${c.type === 'nombre' ? 'type="number" min="0" step="50"' : 'maxlength="120"'} value="${esc(c.valeur == null ? '' : c.valeur)}"${c.requis ? ' required' : ''}>`}</label>`).join('');
+      const d = $('dlg');
+      d.onclose = () => { enCours = false; if (d.returnValue !== 'oui') return ok(null); const r = {}; d.querySelectorAll('[data-k]').forEach((e) => { r[e.dataset.k] = e.value.trim(); }); ok(r); };
+      enCours = true; d.returnValue = ''; d.showModal();
+      const premier = d.querySelector('input, select'); if (premier) premier.focus();
+    });
+  }
+  const choixEtats = [['', 'automatique (d’après le pad)'], ...ETATS.map((e) => [e.k, e.nom])];
+  const choixPages = (x) => x.pages.map((p, i) => [i, (i === 0 ? 'La une' : 'Page ' + (i + 1)) + (p.nom && i ? ' · ' + p.nom : '')]);
+  const champsArticle = (a) => [
+    { k: 'rubrique', label: 'Rubrique', valeur: a.rubrique }, { k: 'sujet', label: 'Sujet', valeur: a.sujet, requis: true },
+    { k: 'equipe', label: 'Équipe', valeur: a.equipe }, { k: 'cible', label: 'Nombre de mots visé', valeur: a.cible || '', type: 'nombre' },
+    { k: 'etat', label: 'État', valeur: a.etat || '', type: 'choix', choix: choixEtats }];
+  const nettoyer = (r) => ({ rubrique: r.rubrique, sujet: r.sujet, equipe: r.equipe, cible: +r.cible || 0, etat: r.etat });
+  function padNeuf(n, sujet) {
+    const pris = new Set([...CHEMIN.numeros.flatMap((x) => x.pages.flatMap((p) => p.articles.map((a) => a.pad))), ...(CHEMIN.corbeille || []).map((c) => c.article.pad), ...(PROPS || []).map((r) => r.pad)]);
+    const a = { sujet, id: '' }; nommerPad(n, a);
+    for (let k = 2; pris.has(a.pad); k++) { a.id = sujet + ' ' + k; nommerPad(n, a); }
+    return a.pad;
+  }
+  function mettreEnPage(ch, a, ip, avant) {
+    const x = numCh(ch), p = x.pages[Math.min(ip, x.pages.length - 1)];
+    const i = avant ? p.articles.findIndex((b) => b.pad === avant) : -1;
+    if (i >= 0) p.articles.splice(i, 0, a); else p.articles.push(a);
+  }
+  const versCorbeille = (ch, x, ip, a) => { (ch.corbeille = ch.corbeille || []).push({ article: a, num: x.num, page: ip, nomPage: x.pages[ip] && x.pages[ip].nom, quand: Date.now() }); };
+
+  async function agir(act, pad, ip) {
+    if (!edition()) return;
+    const x0 = numCh(CHEMIN); if (!x0) return;
+    const prop = (PROPS || []).find((r) => r.pad === pad), t0 = pad && chercher(CHEMIN, pad);
+    if (act === 'modifier' && t0) {
+      const r = await demander('Modifier l’article', champsArticle(t0.a)); if (!r) return;
+      return modifier((ch) => { Object.assign(chercher(ch, pad).a, nettoyer(r)); });
+    }
+    if (act === 'deplacer' && t0) {
+      const r = await demander('Changer de page', [{ k: 'page', label: 'Mettre « ' + t0.a.sujet + ' » dans', valeur: t0.ip, type: 'choix', choix: choixPages(x0) }]); if (!r) return;
+      return modifier((ch) => { const t = chercher(ch, pad); t.p.articles.splice(t.i, 1); mettreEnPage(ch, t.a, +r.page); });
+    }
+    if ((act === 'haut' || act === 'bas') && t0) return modifier((ch) => {
+      const t = chercher(ch, pad), j = t.i + (act === 'haut' ? -1 : 1);
+      if (j >= 0 && j < t.p.articles.length) { t.p.articles.splice(t.i, 1); t.p.articles.splice(j, 0, t.a); return; }
+      // au bout de la page : on passe à la page voisine
+      const q = t.x.pages[t.ip + (act === 'haut' ? -1 : 1)]; if (!q) return false;
+      t.p.articles.splice(t.i, 1); if (act === 'haut') q.articles.push(t.a); else q.articles.unshift(t.a);
+    });
+    if (act === 'art-' && t0) return modifier((ch) => { const t = chercher(ch, pad); t.p.articles.splice(t.i, 1); versCorbeille(ch, t.x, t.ip, t.a); });
+    if (act === 'placer' && prop) {
+      const r = await demander('Placer la proposition', [{ k: 'page', label: 'Mettre « ' + prop.sujet + ' » dans', valeur: 1, type: 'choix', choix: choixPages(x0) }, ...champsArticle({ ...prop, cible: 0, etat: '' }).filter((c) => c.k !== 'etat')]); if (!r) return;
+      const ok = await modifier((ch) => { mettreEnPage(ch, { ...nettoyer({ ...r, etat: '' }), pad: prop.pad }, +r.page); });
+      if (ok) { try { await statutProposition(prop, 'place'); } catch (e) { /* la proposition reste cachée : son pad est dans une page */ } }
+      return;
+    }
+    if (act === 'prop-' && prop) {
+      try { await statutProposition(prop, 'x'); ajouterPropositions(numeros, boite); etatChef('Proposition retirée ✓'); rendre(); }
+      catch (e) { etatChef('Pas retirée (connexion ?). Réessaie.', true); }
+      return;
+    }
+    if (act === 'art+') {
+      const r = await demander('Nouvel article, ' + (ip ? 'page ' + (ip + 1) : 'la une'), champsArticle({})); if (!r || !r.sujet) return;
+      return modifier((ch) => { mettreEnPage(ch, { ...nettoyer(r), pad: padNeuf(x0.num, r.sujet) }, ip); });
+    }
+    if (act === 'renommer') {
+      const r = await demander('Renommer la page', [{ k: 'nom', label: 'Nom de la page', valeur: x0.pages[ip].nom }]); if (!r) return;
+      return modifier((ch) => { numCh(ch).pages[ip].nom = r.nom; });
+    }
+    if (act === 'page<' || act === 'page>') return modifier((ch) => {
+      const ps = numCh(ch).pages, j = ip + (act === 'page<' ? -1 : 1); if (j < 0 || j >= ps.length) return false;
+      const [p] = ps.splice(ip, 1); ps.splice(j, 0, p);
+    });
+    if (act === 'page-') {
+      const n = x0.pages[ip].articles.length;
+      const r = await demander('Supprimer la page ' + (ip + 1) + ' ?', [], n ? `Ses ${n} article${n > 1 ? 's iront' : ' ira'} à la corbeille, d’où tu pourras les remettre.` : 'Elle est vide.'); if (!r) return;
+      return modifier((ch) => { const x = numCh(ch); x.pages[ip].articles.forEach((a) => versCorbeille(ch, x, ip, a)); x.pages.splice(ip, 1); });
+    }
+    if (act === 'page+') {
+      const r = await demander('Ajouter une page', [{ k: 'nom', label: 'Nom de la page (rubrique)', valeur: '' }]); if (!r) return;
+      return modifier((ch) => { numCh(ch).pages.push({ nom: r.nom, articles: [] }); });
+    }
+  }
+  for (const zone of ['cdf', 'blocs-prop']) $(zone).addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-act]'); if (!b) return;
+    ev.stopPropagation(); agir(b.dataset.act, b.dataset.pad, b.dataset.page == null ? null : +b.dataset.page);
+  }, true);
+
+  // glisser-déposer une carte (article ou proposition) vers une page
+  let glisse = null;
+  document.addEventListener('dragstart', (ev) => {
+    const c = ev.target.closest && ev.target.closest('.carte'); if (!c || !edition()) return;
+    glisse = { pad: c.dataset.pad, prop: !!c.dataset.prop }; enCours = true; c.classList.add('glisse');
+    ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', c.dataset.pad);
+  });
+  document.addEventListener('dragend', () => { glisse = null; enCours = false; document.querySelectorAll('.glisse, .cible').forEach((e) => e.classList.remove('glisse', 'cible')); });
+  $('cdf').addEventListener('dragover', (ev) => {
+    const p = glisse && ev.target.closest('.page'); if (!p) return;
+    ev.preventDefault(); document.querySelectorAll('.cible').forEach((e) => e !== p && e.classList.remove('cible')); p.classList.add('cible');
+  });
+  $('cdf').addEventListener('drop', async (ev) => {
+    const p = glisse && ev.target.closest('.page'); if (!p) return;
+    ev.preventDefault();
+    const g = glisse, ip = +p.dataset.page, sous = ev.target.closest('.carte'), avant = sous && sous.dataset.pad !== g.pad ? sous.dataset.pad : null;
+    glisse = null; enCours = false;
+    if (g.prop) {
+      const prop = (PROPS || []).find((r) => r.pad === g.pad); if (!prop) return;
+      const ok = await modifier((ch) => { mettreEnPage(ch, { rubrique: prop.rubrique || '', sujet: prop.sujet, equipe: prop.equipe || '', cible: 0, etat: '', pad: prop.pad }, ip, avant); });
+      if (ok) { try { await statutProposition(prop, 'place'); } catch (e) { /* le pad est déjà dans une page */ } }
+    } else modifier((ch) => { const t = chercher(ch, g.pad); if (!t) return false; t.p.articles.splice(t.i, 1); mettreEnPage(ch, t.a, ip, avant); });
+  });
+
+  // le cadre du chef : réglages du numéro, corbeille
+  function rendreChef(num) {
+    const x = numCh(CHEMIN); if (!x) return;
+    if (document.activeElement && document.activeElement.closest('#reglages-num')) return;
+    $('r-label').value = x.label || ''; $('r-bouclage').value = x.bouclage || ''; $('r-statut').value = x.statut || '';
+    const corb = (CHEMIN.corbeille || []).map((c, i) => ({ ...c, i })).filter((c) => String(c.num) === String(x.num)).reverse();
+    const ret = RETIREES.slice().reverse();
+    $('corbeille').hidden = !corb.length && !ret.length;
+    const jour = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    $('liste-corbeille').innerHTML = corb.map((c) => `<li><b>${esc(c.article.sujet)}</b> (${c.page ? 'page ' + (c.page + 1) : 'la une'}, retiré le ${jour(c.quand)}) <button type="button" class="lien-btn" data-remettre="${c.i}">Remettre</button></li>`).join('')
+      + ret.map((r) => `<li><b>${esc(r.sujet)}</b> (proposition${r.equipe ? ' de ' + esc(r.equipe) : ''}) <button type="button" class="lien-btn" data-reprop="${esc(r.id)}">Remettre</button></li>`).join('');
+  }
+  $('liste-corbeille').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.remettre != null) {
+      const i = +b.dataset.remettre;
+      modifier((ch) => { const [c] = ch.corbeille.splice(i, 1); if (!c) return false; const x = ch.numeros.find((y) => String(y.num) === String(c.num)) || numCh(ch); const ip = Math.min(c.page, x.pages.length - 1); if (ip < 0) x.pages.push({ nom: c.nomPage || '', articles: [] }); x.pages[Math.max(0, ip)].articles.push(c.article); });
+    } else if (b.dataset.reprop) {
+      const r = RETIREES.find((y) => String(y.id) === b.dataset.reprop); if (!r) return;
+      try { const j = await envoyerChef({ action: 'proposition', id: r.id, statut: '' }); if (!j.ok) throw new Error(); RETIREES = RETIREES.filter((y) => y !== r); PROPS = fusionner([...(PROPS || []), r]); ajouterPropositions(numeros, boite); etatChef('Proposition remise ✓'); rendre(); }
+      catch (e) { etatChef('Pas remise (connexion ?). Réessaie.', true); }
+    }
+  });
+  $('reglages-num').onsubmit = (ev) => {
+    ev.preventDefault(); document.activeElement.blur();
+    modifier((ch) => { const x = numCh(ch); x.label = $('r-label').value.trim(); x.bouclage = $('r-bouclage').value.trim(); x.statut = $('r-statut').value; });
+  };
+  $('r-nouveau').onclick = async () => {
+    const n = Math.max(0, ...CHEMIN.numeros.map((x) => +x.num || 0)) + 1;
+    const r = await demander('Nouveau numéro : n° ' + n, [{ k: 'label', label: 'Titre du numéro', valeur: '' }, { k: 'bouclage', label: 'Bouclage', valeur: '' }]); if (!r) return;
+    const ok = await modifier((ch) => { ch.numeros.push({ num: String(n), label: r.label, bouclage: r.bouclage, statut: '', pages: [{ nom: 'La une', articles: [] }] }); });
+    if (ok) { courant = String(n); location.hash = 'n' + n; rendre(); }
+  };
 
   /* ---- La vue article (#n2/le-cross) ---- */
   let padOuvert = '';
