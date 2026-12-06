@@ -249,7 +249,7 @@
   const BOITE = 'gazette-dupanloup-boite-a-sujets-50530b64';  // ancien pad des propositions (avant le formulaire)
   /* Le formulaire « Lancer un article » : un script Google Apps (dans le compte du rédacteur en chef) range les
    * propositions dans un tableau Google Sheets et les donne à lire. Vide : on reste sur le pad BOITE. */
-  const FORMULAIRE = '';
+  const FORMULAIRE = 'https://script.google.com/macros/s/AKfycbwl3Z6aK7Izq2BXuSNt_Oo-YJ3arlaA9o_RQRdMRg9xUgfCJ0yz5_qRlx3Hg_m3yVbZ/exec';
   let PROPS = null;
   // le numéro qui reçoit les propositions : le premier dont le chemin de fer n'est ni arrêté ni bouclé
   const numProps = (numeros) => numeros.find((n) => !n.statut) || null;
