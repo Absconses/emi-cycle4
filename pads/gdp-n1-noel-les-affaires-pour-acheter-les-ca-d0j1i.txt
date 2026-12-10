@@ -1,9 +1,9 @@
-NOEL LES AFFAIRES POUR ACHETER LES CADEAUX
+*NOEL LES AFFAIRES POUR ACHETER LES CADEAUX
 
 
 
-comme PROMOTION  il y a 
+comme PROMOTION  il y a :
 
-le cyber day (pour tout les électomager) 
-le black friday(pour acheter tout et n'importe quoi)
-week-day(pour
+	* le cyber day (pour tout les électomager) 
+	* le black friday(pour acheter tout et n'importe quoi)
+	* le week -day (pour 
