@@ -257,6 +257,12 @@ ensuite, un par un : 5.4, 5.5, 5.6, 5.7, 5.8, 5.9.
   le sens des anciennes bonnes réponses).
 - Aucun essai avec des élèves ; Firefox, Safari et les postes du CDI non testés.
 - Demande de fusion n° 7, obsolète, toujours ouverte.
+- **« Explique à Noa » (prototype, 18 décembre 2026, demande de M. Pempie)** : en fin de livre, l'élève
+  explique la leçon avec ses mots à Noa, un élève de 6e joué par une IA (Mistral) qui relance sans donner
+  la réponse ; grille par critères en direct, bilan imprimable. Page `embarques/5-1-explique-a-noa/`
+  (mode démonstration sans IA tant que `RELAIS` est vide), relais `relais-ia/` à héberger sur Vercel
+  (clé dans une variable d'environnement, mode d'emploi dans `relais-ia/LISEZMOI.md`). Pas encore placé
+  dans le livre 5.1 : à décider avec M. Pempie (IFrameEmbed, voir §6), après accord de la direction.
 
 ## 10. Façon de travailler
 

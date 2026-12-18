@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explique à Noa : comment et pourquoi je m'informe</title>
+<!--
+  Prototype « Explique à l'IA » du livre 5.1 « Identifier comment et pourquoi je m'informe ».
+  L'élève explique la leçon avec ses propres mots à Noa, un élève de 6e joué par une IA (Mistral),
+  qui relance sans jamais donner la réponse. À la fin : un bilan par critères, à imprimer ou télécharger.
+
+  La clé de l'IA n'est PAS ici : la page parle à un relais (dossier relais-ia/ du dépôt, hébergé sur
+  Vercel) qui garde la clé et les consignes. Adresse du relais : constante RELAIS ci-dessous.
+  Sans relais (RELAIS vide) ou avec ?demo=1 dans l'adresse, la page marche en mode démonstration :
+  un Noa simulé, qui repère des mots-clés, sans aucun envoi.
+
+  Aucune donnée n'est gardée ailleurs que dans l'onglet (sessionStorage) et chez le fournisseur d'IA
+  le temps de la réponse. Ne pas demander de nom aux élèves.
+-->
+<style>
+  :root {
+    --encre: #1d2b33; --encre-2: #4d5c64; --fond: #faf6f2; --carte: #ffffff; --trait: #d9d2c9;
+    --sarcelle: #264653; --sur-sarcelle: #ffffff; --noa: #eef3f1; --eleve: #264653;
+    --gris: #c9c2b8; --orange: #d08c2b; --vert: #2a8a5e; --rouge: #b3412f;
+    --rayon: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Open Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 16px; line-height: 1.5; color: var(--encre); background: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  html.cadre-fixe main { height: 100vh; overflow-y: auto; }
+  main { padding: 2px; }
+  .carte {
+    background: var(--fond); border: 1px solid var(--trait); border-radius: var(--rayon);
+    padding: 20px 18px 18px; max-width: 760px; margin: 0 auto;
+  }
+  .etiquette {
+    display: inline-block; background: var(--sarcelle); color: var(--sur-sarcelle);
+    font-size: .78rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+    padding: .3em .8em; border-radius: 4px; margin: 0 0 .7em;
+  }
+  h1, h2, h3 { margin: 0 0 .5em; line-height: 1.25; text-wrap: balance; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.2rem; } h3 { font-size: 1.02rem; }
+  p { margin: 0 0 .8em; }
+  .discret { color: var(--encre-2); font-size: .92rem; }
+  [hidden] { display: none !important; }
+
+  button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid var(--sarcelle); outline-offset: 2px; }
+  .principal {
+    background: var(--sarcelle); color: var(--sur-sarcelle); border: 0; border-radius: 999px;
+    padding: .7em 1.5em; font-weight: 700; min-height: 46px;
+  }
+  .principal:hover { background: #1b343f; }
+  .principal:disabled { opacity: .45; cursor: not-allowed; }
+  .second {
+    background: #fff; color: var(--sarcelle); border: 2px solid var(--sarcelle); border-radius: 999px;
+    padding: .55em 1.2em; font-weight: 700; min-height: 44px;
+  }
+  .second:disabled { opacity: .45; cursor: not-allowed; }
+  .boutons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+  .bandeau {
+    background: #fff4dc; border: 1px solid #e8cf96; border-radius: 8px; padding: .55em .8em;
+    font-size: .9rem; margin: 0 0 12px;
+  }
+  .regles { margin: 0 0 1em; padding-left: 1.2em; }
+  .regles li { margin: .25em 0; }
+
+  /* Critères */
+  .criteres { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .critere { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--trait);
+    border-radius: 8px; padding: 6px 9px; font-size: .86rem; line-height: 1.25; }
+  .pastille { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--gris);
+    transition: background-color .3s ease-out; }
+  .critere[data-n="1"] .pastille { background: var(--orange); }
+  .critere[data-n="2"] .pastille { background: var(--vert); }
+  .legende { font-size: .8rem; color: var(--encre-2); margin: -4px 0 12px; }
+  .legende i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 3px 0 8px; vertical-align: -1px; }
+
+  /* Conversation */
+  .fil { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
+  .bulle { max-width: 85%; padding: 10px 13px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .bulle.noa { align-self: flex-start; background: var(--noa); border: 1px solid #cfdcd7; border-bottom-left-radius: 4px; }
+  .bulle.eleve { align-self: flex-end; background: var(--eleve); color: #fff; border-bottom-right-radius: 4px; }
+  .bulle .qui { display: block; font-size: .75rem; font-weight: 700; letter-spacing: .04em; opacity: .75; margin-bottom: 2px; }
+  .bulle.attente { color: var(--encre-2); font-style: italic; }
+  .bulle.erreur { align-self: stretch; max-width: none; background: #fbe9e5; border: 1px solid #e6b5aa; color: #6d2416; }
+
+  .saisie { display: grid; gap: 8px; }
+  textarea {
+    width: 100%; min-height: 92px; resize: vertical; font: inherit; color: inherit;
+    border: 2px solid var(--trait); border-radius: 10px; padding: 10px 12px; background: #fff;
+  }
+  textarea:focus { border-color: var(--sarcelle); }
+  .ligne { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .compte { font-size: .82rem; color: var(--encre-2); font-variant-numeric: tabular-nums; }
+  .avert { font-size: .85rem; color: var(--rouge); min-height: 1.2em; margin: 0; }
+
+  /* Bilan */
+  table.grille { width: 100%; border-collapse: collapse; margin: 0 0 14px; background: #fff; font-size: .92rem; }
+  .grille th, .grille td { border: 1px solid var(--trait); padding: 7px 9px; text-align: left; vertical-align: top; }
+  .grille th { background: #efe9e1; }
+  .niv { font-weight: 700; white-space: nowrap; }
+  .niv .pastille { display: inline-block; width: 11px; height: 11px; vertical-align: -1px; }
+  .niv[data-n="1"] .pastille { background: var(--orange); } .niv[data-n="2"] .pastille { background: var(--vert); }
+  .niv[data-n="0"] { color: var(--encre-2); } .niv[data-n="1"] { color: #9a6513; } .niv[data-n="2"] { color: var(--vert); }
+  .encadre { background: #fff; border-left: 4px solid var(--sarcelle); padding: 9px 12px; margin: 0 0 10px; border-radius: 0 8px 8px 0; }
+  blockquote { margin: 0 0 12px; padding: 9px 12px; background: #eef3f1; border-radius: 8px; font-style: italic; }
+  details { margin: 0 0 14px; }
+  summary { cursor: pointer; font-weight: 600; color: var(--sarcelle); min-height: 32px; }
+  .transcription p { margin: .3em 0; font-size: .9rem; }
+
+  @media print {
+    body { background: #fff; } .carte { border: 0; max-width: none; }
+    .boutons, .bandeau, #zone-saisie { display: none !important; }
+    details { display: block; } details > summary { display: none; }
+    details:not([open]) > *:not(summary) { display: block; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="carte" id="carte">
+
+    <!-- Accueil -->
+    <section id="accueil">
+      <span class="etiquette">Explique avec tes mots</span>
+      <h1>Explique à Noa comment et pourquoi on s'informe</h1>
+      <p>Noa est en 6e. Noa n'a pas suivi la leçon que tu viens de finir et te pose des questions. Ton but&nbsp;: que Noa comprenne, grâce à <strong>tes</strong> mots et à <strong>tes</strong> exemples.</p>
+      <ul class="regles">
+        <li>Noa ne te donnera pas la réponse&nbsp;: c'est toi qui expliques.</li>
+        <li>Réponds avec des phrases, et donne des exemples tirés de ta vie.</li>
+        <li>Noa peut dire quelque chose de faux exprès&nbsp;: corrige-le&nbsp;!</li>
+        <li><strong>N'écris jamais ton nom, ni celui d'un camarade</strong>, ni ton adresse.</li>
+      </ul>
+      <p class="discret" id="info-ia">Noa est joué par une intelligence artificielle. Elle peut se tromper. Tes phrases sont envoyées à un service d'IA européen le temps de la réponse, sans ton nom.</p>
+      <div class="boutons"><button class="principal" id="commencer" type="button">Commencer la discussion</button></div>
+    </section>
+
+    <!-- Discussion -->
+    <section id="discussion" hidden>
+      <p class="bandeau" id="bandeau-demo" hidden><strong>Mode démonstration.</strong> Ce Noa est simulé&nbsp;: il repère des mots, il ne comprend pas vraiment tes phrases.</p>
+      <h2>Ce que Noa doit comprendre</h2>
+      <ul class="criteres" id="criteres"></ul>
+      <p class="legende" aria-hidden="true"><i style="background:var(--gris)"></i>pas encore abordé <i style="background:var(--orange)"></i>encore flou <i style="background:var(--vert)"></i>Noa a compris</p>
+
+      <div class="fil" id="fil" aria-live="polite"></div>
+
+      <div class="saisie" id="zone-saisie">
+        <label for="texte" class="discret">Ta réponse à Noa</label>
+        <textarea id="texte" maxlength="600" placeholder="Explique avec tes mots, donne un exemple…"></textarea>
+        <p class="avert" id="avert" role="status"></p>
+        <div class="ligne">
+          <span class="compte" id="tours"></span>
+          <div class="boutons">
+            <button class="second" id="vers-bilan" type="button" disabled>Voir mon bilan</button>
+            <button class="principal" id="envoyer" type="button">Envoyer</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bilan -->
+    <section id="bilan" hidden>
+      <span class="etiquette">Mon bilan</span>
+      <h2>Ce que tu as su expliquer à Noa</h2>
+      <p class="discret" id="bilan-date"></p>
+      <table class="grille">
+        <thead><tr><th>Ce que tu devais expliquer</th><th>Où tu en es</th></tr></thead>
+        <tbody id="bilan-grille"></tbody>
+      </table>
+      <div class="encadre"><h3>Ce que tu as bien expliqué</h3><p id="bilan-reussites"></p></div>
+      <div class="encadre"><h3>À retravailler</h3><p id="bilan-retravailler"></p></div>
+      <div id="bloc-phrase"><h3>Ta meilleure phrase</h3><blockquote id="bilan-phrase"></blockquote></div>
+      <details><summary>Relire toute la discussion</summary><div class="transcription" id="bilan-transcription"></div></details>
+      <div class="boutons">
+        <button class="principal" id="imprimer" type="button">Imprimer</button>
+        <button class="second" id="telecharger" type="button">Télécharger (texte)</button>
+        <button class="second" id="recommencer" type="button">Recommencer</button>
+      </div>
+    </section>
+
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- réglages
+  var RELAIS = '';               // adresse du relais Vercel, ex. 'https://emi-relais-ia.vercel.app/api/explique'
+  var LIVRE = '5-1';
+  var MAX_TOURS = 14;            // même valeur que dans le relais
+  var MIN_TOURS_BILAN = 3;       // répliques de l'élève avant de pouvoir voir le bilan
+  var COLLER_INTERDIT = true;    // oblige à écrire avec ses mots
+  var CRITERES = [
+    { id: 'cherchee_recue', libelle: 'Information cherchée ou reçue' },
+    { id: 'besoins',        libelle: 'Pourquoi je m\u2019informe' },
+    { id: 'informer_agir',  libelle: 'M\u2019informer ou me faire agir' },
+    { id: 'qui_parle',      libelle: 'Qui me parle, et que veut-il\u00a0?' }
+  ];
+  var NIVEAUX = ['Pas encore abordé', 'Encore flou ou sans exemple', 'Bien expliqué'];
+  var OUVERTURE = 'Salut ! Moi c\u2019est Noa, je suis en 6e. On m\u2019a dit que t\u2019avais fait une leçon sur comment on s\u2019informe\u2026 Tu peux m\u2019expliquer ? Genre, toi, comment tu sais ce qui se passe autour de toi ?';
+
+  var params = new URLSearchParams(location.search);
+  if (params.get('relais')) { RELAIS = params.get('relais'); }
+  var DEMO = !RELAIS || params.get('demo') === '1';
+
+  // ---------------------------------------------------------------- état
+  var CLE = 'emi-explique-noa-' + LIVRE;
+  var etat = lire() || nouvelEtat();
+  function nouvelEtat() {
+    var c = {}; CRITERES.forEach(function (x) { c[x.id] = 0; });
+    return { messages: [{ role: 'assistant', content: OUVERTURE }], criteres: c, bilan: null, ecran: 'accueil', debut: new Date().toISOString() };
+  }
+  function lire() { try { return JSON.parse(sessionStorage.getItem(CLE) || 'null'); } catch (e) { return null; } }
+  function ecrire() { try { sessionStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) { /* sans stockage, ça marche quand même */ } }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var carte = $('carte'), fil = $('fil'), texte = $('texte'), avert = $('avert');
+  var occupe = false;
+
+  function nbEleve() { return etat.messages.filter(function (m) { return m.role === 'user'; }).length; }
+
+  // ---------------------------------------------------------------- affichage
+  function montrer(ecran) {
+    etat.ecran = ecran; ecrire();
+    ['accueil', 'discussion', 'bilan'].forEach(function (e) { $(e).hidden = e !== ecran; });
+    if (ecran === 'discussion') { rendreDiscussion(); }
+    if (ecran === 'bilan') { rendreBilan(); }
+    ajuster();
+  }
+  function rendreCriteres() {
+    var ul = $('criteres'); ul.innerHTML = '';
+    CRITERES.forEach(function (c) {
+      var li = document.createElement('li');
+      var n = etat.criteres[c.id] || 0;
+      li.className = 'critere'; li.setAttribute('data-n', n);
+      li.innerHTML = '<span class="pastille" aria-hidden="true"></span><span></span>';
+      li.lastChild.textContent = c.libelle;
+      li.setAttribute('aria-label', c.libelle + ' : ' + NIVEAUX[n]);
+      ul.appendChild(li);
+    });
+  }
+  function bulle(role, contenu, classe) {
+    var d = document.createElement('div');
+    d.className = 'bulle ' + (classe || (role === 'user' ? 'eleve' : 'noa'));
+    var q = document.createElement('span'); q.className = 'qui';
+    q.textContent = role === 'user' ? 'Toi' : 'Noa';
+    d.appendChild(q); d.appendChild(document.createTextNode(contenu));
+    fil.appendChild(d); return d;
+  }
+  function rendreDiscussion() {
+    $('bandeau-demo').hidden = !DEMO;
+    rendreCriteres();
+    fil.innerHTML = '';
+    etat.messages.forEach(function (m) { bulle(m.role, m.content); });
+    majCommandes();
+  }
+  function majCommandes() {
+    var n = nbEleve(), reste = MAX_TOURS - n;
+    $('tours').textContent = reste > 0 ? 'Encore ' + reste + ' réponse' + (reste > 1 ? 's' : '') + ' possible' + (reste > 1 ? 's' : '') : 'Discussion terminée';
+    $('envoyer').disabled = occupe || reste <= 0;
+    texte.disabled = occupe || reste <= 0;
+    $('vers-bilan').disabled = occupe || n < MIN_TOURS_BILAN;
+    $('vers-bilan').title = n < MIN_TOURS_BILAN ? 'Réponds au moins ' + MIN_TOURS_BILAN + ' fois à Noa' : '';
+  }
+
+  // ---------------------------------------------------------------- envoi
+  function envoyer() {
+    var t = texte.value.trim();
+    if (occupe) { return; }
+    if (t.length < 15) { avert.textContent = 'Fais une vraie phrase : Noa a besoin d\u2019explications.'; return; }
+    avert.textContent = '';
+    etat.messages.push({ role: 'user', content: t });
+    texte.value = ''; ecrire();
+    bulle('user', t);
+    var attente = bulle('assistant', 'Noa réfléchit\u2026', 'noa attente');
+    occupe = true; majCommandes(); ajuster();
+    demander({ livre: LIVRE, messages: etat.messages }).then(function (r) {
+      attente.remove();
+      etat.messages.push({ role: 'assistant', content: r.message || '\u2026' });
+      fusionner(r.criteres);
+      bulle('assistant', r.message || '\u2026');
+      rendreCriteres();
+    }).catch(function (e) {
+      attente.remove();
+      etat.messages.pop();                     // la réplique n'a pas eu de réponse : on la rend à l'élève
+      texte.value = t;
+      fil.lastChild && fil.lastChild.remove();
+      var b = bulle('assistant', messageErreur(e), 'erreur'); setTimeout(function () { b.remove(); ajuster(); }, 8000);
+    }).then(function () { occupe = false; ecrire(); majCommandes(); ajuster(); texte.focus(); });
+  }
+  function fusionner(c) {
+    CRITERES.forEach(function (x) { etat.criteres[x.id] = Math.max(etat.criteres[x.id] || 0, (c && c[x.id]) || 0); });
+  }
+  function messageErreur(e) {
+    var code = e && e.message;
+    if (code === 'quota' || code === 'trop_de_demandes') { return 'Noa a besoin d\u2019une pause (trop de questions en même temps dans la classe). Attends une minute, puis renvoie ta réponse.'; }
+    if (code === 'cle_absente') { return 'Noa n\u2019est pas encore branché (le professeur doit terminer le réglage).'; }
+    return 'Noa ne répond pas (connexion ?). Ta réponse est gardée : renvoie-la dans un instant.';
+  }
+  function demander(corps) {
+    if (DEMO) { return simuler(corps); }
+    return fetch(RELAIS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!r.ok) { throw new Error(d.erreur || ('http_' + r.status)); }
+          return d;
+        });
+      });
+  }
+
+  // ---------------------------------------------------------------- bilan
+  function versBilan() {
+    if (occupe) { return; }
+    occupe = true; majCommandes();
+    var attente = bulle('assistant', 'Noa prépare ton bilan\u2026', 'noa attente'); ajuster();
+    demander({ livre: LIVRE, mode: 'bilan', messages: etat.messages }).then(function (b) {
+      etat.bilan = b; etat.fin = new Date().toISOString();
+      occupe = false; montrer('bilan');
+    }).catch(function (e) {
+      attente.remove(); occupe = false; majCommandes();
+      var m = bulle('assistant', messageErreur(e), 'erreur'); setTimeout(function () { m.remove(); ajuster(); }, 8000); ajuster();
+    });
+  }
+  function rendreBilan() {
+    var b = etat.bilan || {};
+    var tb = $('bilan-grille'); tb.innerHTML = '';
+    CRITERES.forEach(function (c) {
+      var n = (b.criteres && b.criteres[c.id]) || 0;
+      var tr = document.createElement('tr');
+      var a = document.createElement('td'); a.textContent = c.libelle;
+      var z = document.createElement('td'); z.className = 'niv'; z.setAttribute('data-n', n);
+      z.innerHTML = '<span class="pastille" aria-hidden="true"></span> '; z.appendChild(document.createTextNode(NIVEAUX[n]));
+      tr.appendChild(a); tr.appendChild(z); tb.appendChild(tr);
+    });
+    $('bilan-date').textContent = 'Livre 5.1 · ' + new Date(etat.fin || Date.now()).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ' · ' + nbEleve() + ' réponses' + (DEMO ? ' · mode démonstration' : '');
+    $('bilan-reussites').textContent = b.reussites || '\u2014';
+    $('bilan-retravailler').textContent = b.a_retravailler || '\u2014';
+    $('bloc-phrase').hidden = !b.phrase_cle;
+    $('bilan-phrase').textContent = b.phrase_cle || '';
+    var tr2 = $('bilan-transcription'); tr2.innerHTML = '';
+    etat.messages.forEach(function (m) {
+      var p = document.createElement('p'); var s = document.createElement('strong');
+      s.textContent = (m.role === 'user' ? 'Moi' : 'Noa') + ' : ';
+      p.appendChild(s); p.appendChild(document.createTextNode(m.content)); tr2.appendChild(p);
+    });
+  }
+  function texteBilan() {
+    var b = etat.bilan || {}, l = [];
+    l.push('EMI 5e · Livre 5.1 · Explique à Noa comment et pourquoi on s\u2019informe');
+    l.push($('bilan-date').textContent, '');
+    CRITERES.forEach(function (c) { l.push('- ' + c.libelle + ' : ' + NIVEAUX[(b.criteres && b.criteres[c.id]) || 0]); });
+    l.push('', 'Ce que j\u2019ai bien expliqué : ' + (b.reussites || ''), 'À retravailler : ' + (b.a_retravailler || ''));
+    if (b.phrase_cle) { l.push('Ma meilleure phrase : « ' + b.phrase_cle + ' »'); }
+    l.push('', '--- Discussion ---');
+    etat.messages.forEach(function (m) { l.push((m.role === 'user' ? 'Moi' : 'Noa') + ' : ' + m.content); });
+    return l.join('\n');
+  }
+  function telecharger() {
+    var blob = new Blob([texteBilan()], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'bilan-5-1-explique-a-noa.txt'; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  // ---------------------------------------------------------------- Noa simulé (mode démonstration)
+  var MOTS = {
+    cherchee_recue: [/cherch|recherch|google|tape|demande/i, /notif|re[çc]oi|fil|arrive|sans (le )?(vouloir|demander|chercher)|tomb/i],
+    besoins: [/au courant|actualit|ce qui se passe/i, /comprendre|avis|opinion/i, /groupe|copain|copine|amis|parler (avec|aux)|discuter/i],
+    informer_agir: [/pub|vendre|acheter|march|collab|sponsor|placement|faire agir|convaincre|voter/i],
+    qui_parle: [/qui (parle|l.a [ée]crit|me parle)|auteur|source|marque|influenc|journalist|m[ée]dia/i, /(veut|cherche).{0,25}(gagner|vendre|argent|informer|convaincre|que)/i]
+  };
+  var RELANCES = {
+    cherchee_recue: ['Attends, toutes les infos, tu vas les chercher toi-même ? Ou y en a qui arrivent toutes seules ?', 'Tu peux me donner un exemple d\u2019info que t\u2019as eue sans rien demander ?'],
+    besoins: ['Mais en vrai, pourquoi on a besoin de s\u2019informer ? Ça sert à quoi pour toi ?', 'Et y a pas d\u2019autres raisons de s\u2019informer ? Genre avec tes amis ?'],
+    informer_agir: ['Donc une vidéo d\u2019influenceur qui parle d\u2019une gourde, c\u2019est une info comme une autre ?', 'Une pub, ça t\u2019informe ou ça veut autre chose ?'],
+    qui_parle: ['Et quand tu lis un message, ça change quoi de savoir qui l\u2019a écrit ?', 'Comment tu sais ce que la personne qui te parle veut vraiment ?']
+  };
+  function simuler(corps) {
+    var c = {};
+    var eleve = corps.messages.filter(function (m) { return m.role === 'user'; }).map(function (m) { return m.content; });
+    CRITERES.forEach(function (x) {
+      var touches = MOTS[x.id].filter(function (re) { return eleve.some(function (t) { return re.test(t); }); }).length;
+      var exemple = eleve.some(function (t) { return /par exemple|genre|comme|moi[, ]|hier|ce matin|quand je/i.test(t) && MOTS[x.id].some(function (re) { return re.test(t); }); });
+      var requis = x.id === 'informer_agir' ? 1 : 2;   // nombre d'indices attendus pour ce critère
+      c[x.id] = touches === 0 ? 0 : (touches >= requis && exemple ? 2 : 1);
+    });
+    var d = {};
+    CRITERES.forEach(function (x) { d[x.id] = Math.max(etat.criteres[x.id] || 0, c[x.id]); });
+    return new Promise(function (ok) {
+      setTimeout(function () {
+        if (corps.mode === 'bilan') {
+          var bons = CRITERES.filter(function (x) { return d[x.id] === 2; }).map(function (x) { return x.libelle.toLowerCase(); });
+          var flous = CRITERES.filter(function (x) { return d[x.id] < 2; }).map(function (x) { return x.libelle.toLowerCase(); });
+          var plusLongue = eleve.slice().sort(function (a, b) { return b.length - a.length; })[0] || '';
+          ok({ criteres: d,
+            reussites: bons.length ? 'Tu as bien expliqué : ' + bons.join(', ') + '. (Bilan simulé : l\u2019IA écrira ici un vrai commentaire sur tes phrases.)' : 'Pas encore de point vraiment expliqué.',
+            a_retravailler: flous.length ? 'Reviens sur : ' + flous.join(', ') + ', avec un exemple de ta vie.' : 'Rien à signaler : bravo.',
+            phrase_cle: plusLongue });
+          return;
+        }
+        var manque = CRITERES.filter(function (x) { return d[x.id] < 2; });
+        var msg;
+        if (!manque.length) { msg = 'Ah d\u2019accord, là j\u2019ai tout compris ! Merci. Tu peux cliquer sur « Voir mon bilan ».'; }
+        else {
+          var cible = manque.filter(function (x) { return d[x.id] === 1; })[0] || manque[0];
+          var r = RELANCES[cible.id][eleve.length % 2];
+          msg = (d[cible.id] === 1 ? 'C\u2019est-à-dire ? Tu peux me donner un exemple ? ' : (eleve.length > 1 ? 'Ah ok, je vois. ' : '')) + r;
+        }
+        ok({ message: msg, criteres: d });
+      }, 700);
+    });
+  }
+
+  // ---------------------------------------------------------------- hauteur du cadre (voir CONCEPTION.md §6)
+  function prevenir() {
+    try {
+      var h5p = window.parent.H5P;
+      if (h5p && h5p.instances && h5p.instances.length) {
+        h5p.instances.forEach(function (i) { if (i && i.trigger) { i.trigger('resize'); } });
+      } else { window.parent.dispatchEvent(new Event('resize')); }
+    } catch (e) { /* sans gravité */ }
+  }
+  function ajuster() {
+    var cadre = null;
+    try { cadre = window.frameElement; } catch (e) { cadre = null; }
+    if (!cadre) {
+      if (window.parent !== window) { document.documentElement.classList.add('cadre-fixe'); }
+      return;
+    }
+    if (!cadre.title) { cadre.title = document.title; }
+    var h = Math.ceil(carte.getBoundingClientRect().height) + 8;
+    if (Math.abs(parseInt(cadre.style.height, 10) - h) > 1) {
+      cadre.style.width = '100%'; cadre.style.height = h + 'px';
+      prevenir(); setTimeout(prevenir, 250); setTimeout(prevenir, 700);
+    }
+  }
+  window.addEventListener('resize', ajuster);
+  window.addEventListener('load', ajuster);
+
+  // ---------------------------------------------------------------- branchements
+  $('commencer').addEventListener('click', function () { montrer('discussion'); texte.focus(); });
+  $('envoyer').addEventListener('click', envoyer);
+  texte.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); envoyer(); } });
+  texte.addEventListener('input', ajuster);
+  if (COLLER_INTERDIT) {
+    texte.addEventListener('paste', function (e) { e.preventDefault(); avert.textContent = 'Le copier-coller est désactivé : écris avec tes propres mots.'; });
+    texte.addEventListener('drop', function (e) { e.preventDefault(); });
+  }
+  $('vers-bilan').addEventListener('click', versBilan);
+  $('imprimer').addEventListener('click', function () { window.print(); });
+  $('telecharger').addEventListener('click', telecharger);
+  $('recommencer').addEventListener('click', function () { etat = nouvelEtat(); ecrire(); montrer('accueil'); });
+  if (DEMO) { $('info-ia').textContent = 'Mode démonstration : ce Noa est simulé dans la page, rien n\u2019est envoyé.'; }
+
+  montrer(etat.ecran === 'bilan' && etat.bilan ? 'bilan' : (etat.ecran === 'discussion' ? 'discussion' : 'accueil'));
+})();
+</script>
+</body>
+</html>
