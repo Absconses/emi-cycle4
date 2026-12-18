@@ -307,6 +307,15 @@
   }
   function demander(corps) {
     if (DEMO) { return simuler(corps); }
+    // une nouvelle tentative automatique si l'IA est surchargée un instant
+    return appeler(corps).catch(function (e) {
+      if (e && (e.message === 'ia_indisponible' || e.message === 'quota')) {
+        return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return appeler(corps); });
+      }
+      throw e;
+    });
+  }
+  function appeler(corps) {
     return fetch(RELAIS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (d) {

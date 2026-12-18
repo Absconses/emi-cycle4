@@ -95,7 +95,8 @@ function lireJSON(texte) {
 async function appelerGemini(systeme, messages, maxTokens) {
   const contents = messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
   if (contents[0].role !== 'user') contents.unshift({ role: 'user', parts: [{ text: '(L\u2019élève ouvre la discussion.)' }] });
-  const modeles = [process.env.MODELE, 'gemini-flash-lite-latest', 'gemini-flash-latest'].filter(Boolean);
+  const modeles = [...new Set([process.env.MODELE, 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean))];
+  modeles.push('gemini-flash-lite-latest');   // une seconde chance au modèle léger, souvent surchargé un instant
   let derniere;
   for (const modele of modeles) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`, {
@@ -107,7 +108,10 @@ async function appelerGemini(systeme, messages, maxTokens) {
         generationConfig: { temperature: 0.5, maxOutputTokens: maxTokens * 4, responseMimeType: 'application/json' }
       })
     });
-    if (r.status === 404) { derniere = r; console.error('Modèle introuvable', modele); continue; }
+    // modèle introuvable ou surchargé : on essaie le suivant
+    if (r.status === 404 || r.status === 500 || r.status === 503) {
+      derniere = r; console.error('Modèle indisponible', modele, r.status); continue;
+    }
     if (!r.ok) {
       console.error('Gemini', modele, r.status, (await r.text().catch(() => '')).slice(0, 500));
       const e = new Error(`Gemini ${r.status}`);
@@ -120,7 +124,7 @@ async function appelerGemini(systeme, messages, maxTokens) {
     if (!texte) { console.error('Réponse vide', JSON.stringify(d).slice(0, 300)); throw new Error('vide'); }
     return lireJSON(texte);
   }
-  const e = new Error('Gemini 404'); e.statut = derniere ? 404 : 500; throw e;
+  const e = new Error('Gemini indisponible'); e.statut = derniere ? derniere.status : 500; throw e;
 }
 
 function appelerIA(systeme, messages, maxTokens) {
