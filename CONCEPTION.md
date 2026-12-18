@@ -261,8 +261,10 @@ ensuite, un par un : 5.4, 5.5, 5.6, 5.7, 5.8, 5.9.
   explique la leçon avec ses mots à Noa, un élève de 6e joué par une IA (Mistral) qui relance sans donner
   la réponse ; grille par critères en direct, bilan imprimable. Page `embarques/5-1-explique-a-noa/`
   (mode démonstration sans IA tant que `RELAIS` est vide), relais `relais-ia/` à héberger sur Vercel
-  (clé dans une variable d'environnement, mode d'emploi dans `relais-ia/LISEZMOI.md`). Pas encore placé
-  dans le livre 5.1 : à décider avec M. Pempie (IFrameEmbed, voir §6), après accord de la direction.
+  (clé dans une variable d'environnement, mode d'emploi dans `relais-ia/LISEZMOI.md`). Intégré au livre 5.1
+  le 18 décembre 2026 (demande de M. Pempie) : chapitre 8 « Explique à Noa » (IFrameEmbed, voir §6), avant
+  « Ma trace écrite » (devenue chapitre 9). L'IA est Gemini (clé gratuite d'AI Studio) : l'API de Mistral
+  n'est plus gratuite depuis fin novembre 2026.
 
 ## 10. Façon de travailler
 
