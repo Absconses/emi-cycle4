@@ -68,12 +68,23 @@ async function appelerMistral(systeme, messages, maxTokens) {
     })
   });
   if (!r.ok) {
+    // le détail va dans les journaux de Vercel (jamais la clé)
+    console.error('Mistral', r.status, (await r.text().catch(() => '')).slice(0, 500));
     const e = new Error(`Mistral ${r.status}`);
     e.statut = r.status;
     throw e;
   }
   const d = await r.json();
-  return JSON.parse(d.choices[0].message.content);
+  const texte = String(d.choices?.[0]?.message?.content || '');
+  try {
+    return JSON.parse(texte);
+  } catch {
+    // le modèle a parfois entouré le JSON de texte : on garde l'objet
+    const m = texte.match(/\{[\s\S]*\}/);
+    if (m) return JSON.parse(m[0]);
+    console.error('Réponse non JSON', texte.slice(0, 300));
+    throw new Error('json');
+  }
 }
 
 export default async function handler(req, res) {
@@ -120,6 +131,7 @@ export default async function handler(req, res) {
       dernierTour: nbEleve >= MAX_TOURS
     });
   } catch (e) {
+    if (!e.statut) console.error('Erreur relais', e.message);
     const statut = e.statut === 429 ? 429 : 502;
     return res.status(statut).json({ erreur: statut === 429 ? 'quota' : 'ia_indisponible' });
   }
