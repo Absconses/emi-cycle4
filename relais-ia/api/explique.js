@@ -2,10 +2,11 @@
 // ajoute les consignes (gardées ici), appelle Mistral avec la clé cachée, renvoie la réplique.
 //
 // Variables d'environnement (réglées dans Vercel, jamais dans le code) :
-//   MISTRAL_API_KEY   la clé de La Plateforme de Mistral (obligatoire)
+//   GEMINI_API_KEY    clé de Google AI Studio (utilisée en priorité si elle existe)
+//   MISTRAL_API_KEY   ou clé de Mistral (API payante depuis fin 2026)
 //   ORIGINES          adresses autorisées, séparées par des virgules
 //                     (par défaut : https://absconses.github.io)
-//   MODELE            modèle Mistral (par défaut : mistral-small-latest)
+//   MODELE            modèle (par défaut : gemini-flash-lite-latest, ou mistral-small-latest)
 
 import { LIVRES, consignes, consignesBilan } from '../livres.js';
 
@@ -59,7 +60,7 @@ async function appelerMistral(systeme, messages, maxTokens) {
       Authorization: `Bearer ${process.env.MISTRAL_API_KEY}`
     },
     body: JSON.stringify({
-      model: process.env.MODELE || 'mistral-small-latest',
+      model: (process.env.MODELE && !process.env.MODELE.startsWith('gemini')) ? process.env.MODELE : 'mistral-small-latest',
       messages: [{ role: 'system', content: systeme }, ...messages],
       temperature: 0.5,
       max_tokens: maxTokens,
@@ -75,16 +76,57 @@ async function appelerMistral(systeme, messages, maxTokens) {
     throw e;
   }
   const d = await r.json();
-  const texte = String(d.choices?.[0]?.message?.content || '');
+  return lireJSON(String(d.choices?.[0]?.message?.content || ''));
+}
+
+function lireJSON(texte) {
   try {
     return JSON.parse(texte);
   } catch {
     // le modèle a parfois entouré le JSON de texte : on garde l'objet
-    const m = texte.match(/\{[\s\S]*\}/);
+    const m = String(texte).match(/\{[\s\S]*\}/);
     if (m) return JSON.parse(m[0]);
-    console.error('Réponse non JSON', texte.slice(0, 300));
+    console.error('Réponse non JSON', String(texte).slice(0, 300));
     throw new Error('json');
   }
+}
+
+// Gemini : les rôles s'appellent user / model, et la discussion doit commencer par l'élève.
+async function appelerGemini(systeme, messages, maxTokens) {
+  const contents = messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+  if (contents[0].role !== 'user') contents.unshift({ role: 'user', parts: [{ text: '(L\u2019élève ouvre la discussion.)' }] });
+  const modeles = [process.env.MODELE, 'gemini-flash-lite-latest', 'gemini-flash-latest'].filter(Boolean);
+  let derniere;
+  for (const modele of modeles) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systeme }] },
+        contents,
+        generationConfig: { temperature: 0.5, maxOutputTokens: maxTokens * 4, responseMimeType: 'application/json' }
+      })
+    });
+    if (r.status === 404) { derniere = r; console.error('Modèle introuvable', modele); continue; }
+    if (!r.ok) {
+      console.error('Gemini', modele, r.status, (await r.text().catch(() => '')).slice(0, 500));
+      const e = new Error(`Gemini ${r.status}`);
+      e.statut = r.status;
+      throw e;
+    }
+    const d = await r.json();
+    const parts = d.candidates?.[0]?.content?.parts || [];
+    const texte = parts.filter((p) => !p.thought).map((p) => p.text || '').join('');
+    if (!texte) { console.error('Réponse vide', JSON.stringify(d).slice(0, 300)); throw new Error('vide'); }
+    return lireJSON(texte);
+  }
+  const e = new Error('Gemini 404'); e.statut = derniere ? 404 : 500; throw e;
+}
+
+function appelerIA(systeme, messages, maxTokens) {
+  return process.env.GEMINI_API_KEY
+    ? appelerGemini(systeme, messages, maxTokens)
+    : appelerMistral(systeme, messages, maxTokens);
 }
 
 export default async function handler(req, res) {
@@ -96,10 +138,10 @@ export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   }
   if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method === 'GET') return res.status(200).json({ ok: true, cle: Boolean(process.env.MISTRAL_API_KEY) });
+  if (req.method === 'GET') return res.status(200).json({ ok: true, cle: Boolean(process.env.GEMINI_API_KEY || process.env.MISTRAL_API_KEY), ia: process.env.GEMINI_API_KEY ? 'gemini' : 'mistral' });
   if (req.method !== 'POST') return res.status(405).json({ erreur: 'méthode' });
   if (!origineAutorisee(origine)) return res.status(403).json({ erreur: 'origine' });
-  if (!process.env.MISTRAL_API_KEY) return res.status(503).json({ erreur: 'cle_absente' });
+  if (!process.env.GEMINI_API_KEY && !process.env.MISTRAL_API_KEY) return res.status(503).json({ erreur: 'cle_absente' });
 
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'inconnue';
   if (trop(ip)) return res.status(429).json({ erreur: 'trop_de_demandes' });
@@ -114,7 +156,7 @@ export default async function handler(req, res) {
     if (corps.mode === 'bilan') {
       const transcription = messages
         .map((m) => `${m.role === 'user' ? 'ÉLÈVE' : 'NOA'} : ${m.content}`).join('\n');
-      const b = await appelerMistral(consignesBilan(livre), [{ role: 'user', content: transcription }], 500);
+      const b = await appelerIA(consignesBilan(livre), [{ role: 'user', content: transcription }], 500);
       return res.status(200).json({
         criteres: bornerCriteres(livre, b.criteres),
         reussites: String(b.reussites || '').slice(0, 600),
@@ -124,7 +166,7 @@ export default async function handler(req, res) {
     }
     if (messages[messages.length - 1].role !== 'user') return res.status(400).json({ erreur: 'conversation' });
     const nbEleve = messages.filter((m) => m.role === 'user').length;
-    const r = await appelerMistral(consignes(livre), messages, 300);
+    const r = await appelerIA(consignes(livre), messages, 300);
     return res.status(200).json({
       message: String(r.message || '').slice(0, 600),
       criteres: bornerCriteres(livre, r.criteres),
