@@ -1,0 +1,7 @@
+{
+  "name": "emi-relais-ia",
+  "private": true,
+  "type": "module",
+  "description": "Relais qui cache la clé Mistral pour les pages « Explique à l'IA » du site EMI cycle 4",
+  "engines": { "node": ">=20" }
+}
