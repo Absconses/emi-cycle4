@@ -43,9 +43,14 @@ jobs:
           DEPOT: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
         run: |
           git fetch --depth=1 origin salle-redaction && git show FETCH_HEAD:cache.json > /tmp/cache.json || true
+          # Vercel (projet emi-relais-ia, dossier relais-ia) tente de déployer chaque branche poussée :
+          # ce réglage, lu dans la branche elle-même, lui dit d'ignorer nos deux branches de données
+          sansvercel() {
+            mkdir -p "$1/relais-ia" && echo '{"git":{"deploymentEnabled":false}}' > "$1/relais-ia/vercel.json"
+          }
           publier() {
-            rm -rf /tmp/publie && mkdir /tmp/publie && cp /tmp/cache.json /tmp/publie/
-            ( cd /tmp/publie && git init -q -b salle-redaction && git add cache.json \
+            rm -rf /tmp/publie && mkdir /tmp/publie && cp /tmp/cache.json /tmp/publie/ && sansvercel /tmp/publie
+            ( cd /tmp/publie && git init -q -b salle-redaction && git add -A \
               && git -c user.name='salle-redaction' -c user.email='actions@github.com' commit -qm 'Copie de la salle de rédaction' \
               && git push -qf "$DEPOT" salle-redaction )
           }
@@ -54,7 +59,7 @@ jobs:
             rm -rf /tmp/arch
             git clone -q --depth=1 --branch salle-redaction-archives "$DEPOT" /tmp/arch 2>/dev/null \
               || { mkdir -p /tmp/arch && git -C /tmp/arch init -q -b salle-redaction-archives && git -C /tmp/arch remote add origin "$DEPOT"; }
-            node .github/salle-redaction/archiver.mjs /tmp/cache.json /tmp/histoires /tmp/arch && ( cd /tmp/arch && git add -A \
+            node .github/salle-redaction/archiver.mjs /tmp/cache.json /tmp/histoires /tmp/arch && sansvercel /tmp/arch && ( cd /tmp/arch && git add -A \
               && { git diff --cached --quiet || git -c user.name='salle-redaction' -c user.email='actions@github.com' commit -qm "Sauvegarde du $(TZ=Europe/Paris date +%F)"; } \
               && git push -q origin salle-redaction-archives )
           }
