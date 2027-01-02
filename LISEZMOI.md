@@ -6,4 +6,4 @@ Une sauvegarde par jour, faite par le workflow « Salle de rédaction ». Chaque
 - conference.txt, boite-a-sujets.txt : les deux pads de pilotage
 - historique/ : leur historique complet (export etherpad, réimportable dans Framapad)
 
-Dernière sauvegarde : 2027-01-02T01:21:00.108Z
+Dernière sauvegarde : 2027-01-02T07:09:47.707Z
